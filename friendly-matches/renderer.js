@@ -124,6 +124,9 @@ function scorers(team) {
   return (lines.join('\n') || 'Keine Tore oder Vorlagen').slice(0, 1024);
 }
 function recordedGoalsText(match) {
+  if (match.own.eaGoals !== undefined) {
+    return `Spielstand aus erfassten Toren · EA-Wertung: ${match.own.eaGoals}:${match.opponent.eaGoals}`;
+  }
   if (!match.termination) return '';
   const sum = team => team.players.length && team.players.every(p => p.goals !== null && p.goals !== undefined) ? team.players.reduce((n, p) => n + p.goals, 0) : null;
   const a = sum(match.own); const b = sum(match.opponent);
@@ -134,7 +137,7 @@ function terminationText(match, emoji = true) {
   if (!match.termination) return '';
   const label = match.termination === 'dnf' ? 'Abbruch von EA gemeldet' : 'Vorzeitig beendet';
   const duration = match.minutes === null ? '' : ` nach ca. ${match.minutes}′`;
-  return `${emoji ? '⚠️ ' : ''}${label}${duration} · EA-Wertung ${match.own.goals}:${match.opponent.goals}`;
+  return `${emoji ? '⚠️ ' : ''}${label}${duration} · EA-Wertung ${match.own.eaGoals ?? match.own.goals}:${match.opponent.eaGoals ?? match.opponent.goals}`;
 }
 async function buildPayload(match, logos) {
   const images = logos || await Promise.all([fetchLogo(match.own), fetchLogo(match.opponent)]);

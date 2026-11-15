@@ -78,6 +78,17 @@ function parseMatch(raw, { clubId = CLUB_ID, clubName = 'Loco Squad' } = {}) {
   const seconds = teams.flatMap(t => t.players).map(p => p.secondsPlayed).filter(n => n !== null && n > 0);
   const durationSeconds = seconds.length ? Math.max(...seconds) : null;
   const termination = teams.some(t => t.winnerByDnf) ? 'dnf' : durationSeconds !== null && durationSeconds < 90 * 60 ? 'early' : null;
+  const recordedGoals = teams.map(team => sum(team.players, 'goals'));
+  const [ownGoals, opponentGoals] = teams.map(team => team.goals);
+  const isDefaultWin = (ownGoals === 3 && opponentGoals === 0) || (ownGoals === 0 && opponentGoals === 3);
+  const showRecordedDraw = isDefaultWin && durationSeconds >= 90 * 60 && durationSeconds <= 94 * 60
+    && recordedGoals[0] !== null && recordedGoals[0] === recordedGoals[1];
+  if (showRecordedDraw) {
+    for (const [index, team] of teams.entries()) {
+      team.eaGoals = team.goals;
+      team.goals = recordedGoals[index];
+    }
+  }
   return { id, timestamp: date.toISOString(), own: teams[0], opponent: teams[1],
     durationSeconds, termination, minutes: durationSeconds === null ? null : Math.round(durationSeconds / 60) };
 }
