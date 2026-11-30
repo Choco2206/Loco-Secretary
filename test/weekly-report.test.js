@@ -130,7 +130,7 @@ test('more than ten and more than 225 results remain in a single message with ev
   }
 });
 
-test('Locolinho backfills from its match channel and posts only to its ranking channel', async () => {
+test('Locolinho republishes reports from the old channel once and uses its match channel', async () => {
   const { club } = require('../weekly-report/locolinho');
   const timestamp = '2026-11-12T20:00:00Z';
   const match = {
@@ -139,10 +139,9 @@ test('Locolinho backfills from its match channel and posts only to its ranking c
     embeds: [{ title: 'Loco Niño 2 : 1 Gegner', timestamp, footer: { text: 'Friendly Match · prior-game' } }],
   };
   const posts = [];
-  const history = { messages: { fetch: async () => new Map([['match', match]]) } };
-  const ranking = {
+  const matchChannel = {
     isTextBased: () => true,
-    messages: { fetch: async () => new Map() },
+    messages: { fetch: async () => new Map([['match', match]]) },
     send: async (message) => {
       posts.push(message);
       return { id: String(posts.length) };
@@ -150,9 +149,13 @@ test('Locolinho backfills from its match channel and posts only to its ranking c
   };
   const client = {
     user: { id: 'bot' },
-    channels: { fetch: async (id) => new Map([[club.channelId, history], [club.reportChannelId, ranking]]).get(id) },
+    channels: { fetch: async (id) => {
+      assert.equal(id, '1570161388481945661');
+      return matchChannel;
+    } },
   };
   let data = state();
+  data.reports['2026-11-09'] = { messageId: 'old-report' };
   const service = createService(client, {
     club,
     load: () => structuredClone(data),

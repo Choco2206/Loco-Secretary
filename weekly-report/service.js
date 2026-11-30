@@ -50,8 +50,10 @@ async function seedFromPosts(channel, botId, club) {
 }
 function createService(client, options = {}) {
   const { club, repository = store } = options;
+  const reportChannelId = club?.channelId ?? CHANNEL_ID;
+  const isPublished = (report) => Boolean(report && (!club || report.channelId === reportChannelId));
   const deps = { load: repository.load, save: repository.save, fetchMatches: getFriendlyMatches,
-    getChannel: () => client.channels.fetch(club?.reportChannelId ?? CHANNEL_ID),
+    getChannel: () => client.channels.fetch(reportChannelId),
     getHistoryChannel: club ? () => client.channels.fetch(club.channelId) : null,
     recover: (c, k) => recoverReport(c, client.user.id, k, club),
     buildPayload: (data, key) => payload(data, key, club), ...options };
@@ -69,9 +71,10 @@ function createService(client, options = {}) {
           deps.save(data); historySeeded = true;
         } catch (error) { console.error('[weekly-report] Rückerfassung bestehender Posts fehlgeschlagen:', error.message); }
       }
-      const due = dueWeeks(now, data.reports, club?.firstWeek);
+      const published = Object.fromEntries(Object.entries(data.reports).filter(([, report]) => isPublished(report)));
+      const due = dueWeeks(now, published, club?.firstWeek);
       const lastCompleted = addDays(currentWeek(now), -7);
-      const publishable = (key) => !club || key === lastCompleted || weekData(data, key).rows.length > 0;
+      const publishable = (key) => !club || data.reports[key] || key === lastCompleted || weekData(data, key).rows.length > 0;
       const slot = Math.floor(now.getTime() / POLL_MS);
       // During the nightly window the existing match feed archives its responses.
       // Outside it, capture every ten minutes so daytime Friendly Matches also count.
@@ -90,11 +93,11 @@ function createService(client, options = {}) {
       if (!channel?.isTextBased() || typeof channel.send !== 'function') throw new Error('Spielstatistikkanal für Wochenbericht nicht erreichbar.');
       for (const key of ready) {
         data = deps.load();
-        if (data.reports[key]) continue;
+        if (isPublished(data.reports[key])) continue;
         let message = await deps.recover(channel, key);
         if (!message) message = await channel.send(deps.buildPayload(data, key));
         // Preserve matches recorded while Discord send/history requests were in flight.
-        data = deps.load(); data.reports[key] = { messageId: message.id, postedAt: now.toISOString() }; deps.save(data);
+        data = deps.load(); data.reports[key] = { messageId: message.id, channelId: reportChannelId, postedAt: now.toISOString() }; deps.save(data);
         console.log(`[weekly-report] Woche ${key} veröffentlicht/abgeglichen: ${message.id}`);
       }
     } finally { running = false; }
