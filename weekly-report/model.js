@@ -18,17 +18,17 @@ function currentWeek(now) {
   if (now.getTime() < boundary(monday)) monday = addDays(monday, -7);
   return monday;
 }
-function dueWeeks(now, reports) {
+function dueWeeks(now, reports, firstWeek = FIRST_WEEK) {
   const due = [];
-  for (let key = FIRST_WEEK; boundary(addDays(key, 7)) <= now.getTime(); key = addDays(key, 7)) {
+  for (let key = firstWeek; boundary(addDays(key, 7)) <= now.getTime(); key = addDays(key, 7)) {
     if (!reports[key]) due.push(key);
   }
   return due;
 }
-function ingest(data, raw, now = new Date()) {
+function ingest(data, raw, now = new Date(), club, firstWeek = FIRST_WEEK) {
   for (const row of raw) {
-    const m = parseMatch(row);
-    if (!m || new Date(m.timestamp).getTime() < boundary(FIRST_WEEK) || new Date(m.timestamp) > now) continue;
+    const m = parseMatch(row, club);
+    if (!m || new Date(m.timestamp).getTime() < boundary(firstWeek) || new Date(m.timestamp) > now) continue;
     data.matches[m.id] = { id: m.id, timestamp: m.timestamp, ownGoals: m.own.goals, opponentGoals: m.opponent.goals,
       opponentName: m.opponent.name, minutes: m.minutes, termination: m.termination,
       regular: !m.termination && m.durationSeconds !== null && m.durationSeconds >= 5400 };
