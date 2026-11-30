@@ -129,3 +129,42 @@ test('more than ten and more than 225 results remain in a single message with ev
     assert.ok(!p.embeds.some(e => /Letzte 10/.test(e.data.title || '')));
   }
 });
+
+test('Locolinho backfills from its match channel and posts only to its ranking channel', async () => {
+  const { club } = require('../weekly-report/locolinho');
+  const timestamp = '2026-11-12T20:00:00Z';
+  const match = {
+    author: { id: 'bot' },
+    createdTimestamp: Date.parse(timestamp),
+    embeds: [{ title: 'Loco Niño 2 : 1 Gegner', timestamp, footer: { text: 'Friendly Match · prior-game' } }],
+  };
+  const posts = [];
+  const history = { messages: { fetch: async () => new Map([['match', match]]) } };
+  const ranking = {
+    isTextBased: () => true,
+    messages: { fetch: async () => new Map() },
+    send: async (message) => {
+      posts.push(message);
+      return { id: String(posts.length) };
+    },
+  };
+  const client = {
+    user: { id: 'bot' },
+    channels: { fetch: async (id) => new Map([[club.channelId, history], [club.reportChannelId, ranking]]).get(id) },
+  };
+  let data = state();
+  const service = createService(client, {
+    club,
+    load: () => structuredClone(data),
+    save: (next) => { data = structuredClone(next); },
+    fetchMatches: async (id) => { assert.equal(id, club.clubId); return []; },
+  });
+  const now = new Date('2026-11-30T06:30:00Z');
+  await service.tick(now);
+  await service.tick(now);
+  assert.deepEqual(posts.map(post => post.embeds[0].data.footer.text), [
+    marker('2026-11-09', club), marker('2026-11-23', club),
+  ]);
+  assert.equal(posts[0].embeds[0].data.fields[0].value, '1');
+  assert.deepEqual(posts[0].allowedMentions.roles, [club.roleId]);
+});

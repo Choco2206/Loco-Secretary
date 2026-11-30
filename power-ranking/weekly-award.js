@@ -11,31 +11,81 @@ const SQUAD_AWARD = { title: 'Loco der Woche', clubName: 'Loco Squad', roleId: '
 const LOCOLINHO_AWARD = { title: 'Locolinho der Woche', clubName: 'Locolinho', roleId: '1570482104788197409' };
 
 async function drawLocolinhoLayout(ctx) {
-  const background = ctx.createLinearGradient(0, 0, 1254, 1254);
-  background.addColorStop(0, '#331014');
-  background.addColorStop(0.5, '#111116');
-  background.addColorStop(1, '#09090d');
-  ctx.fillStyle = background;
+  ctx.fillStyle = '#09080d';
   ctx.fillRect(0, 0, 1254, 1254);
-  ctx.strokeStyle = '#b92a35';
-  ctx.lineWidth = 4;
+
+  const spotlight = ctx.createRadialGradient(627, 500, 50, 627, 500, 780);
+  spotlight.addColorStop(0, '#982b34');
+  spotlight.addColorStop(0.5, '#400d20');
+  spotlight.addColorStop(1, '#09080d');
+  ctx.fillStyle = spotlight;
+  ctx.fillRect(0, 0, 1254, 1254);
+
+  for (const edge of [0, 1254]) {
+    ctx.save();
+    ctx.translate(edge, 0);
+    ctx.scale(edge === 0 ? 1 : -1, 1);
+    const beam = ctx.createLinearGradient(0, 260, 440, 860);
+    beam.addColorStop(0, '#ff556180');
+    beam.addColorStop(1, '#ff556100');
+    ctx.fillStyle = beam;
+    for (const offset of [0, 58, 146]) {
+      ctx.beginPath();
+      ctx.moveTo(0, 240 + offset);
+      ctx.lineTo(0, 280 + offset);
+      ctx.lineTo(510, 880 + offset);
+      ctx.closePath();
+      ctx.fill();
+    }
+    for (let i = 0; i < 6; i++) {
+      ctx.fillStyle = '#ffc6a7';
+      ctx.fillRect(69 + i * 31, 306 - i * 13, 19, 5);
+    }
+    ctx.restore();
+  }
+
+  ctx.strokeStyle = '#aa4248';
+  ctx.lineWidth = 2;
   ctx.strokeRect(34, 34, 1186, 1186);
   const logo = await loadImage(path.join(__dirname, '..', 'assets', 'locolinho-award-logo.jpg'));
-  ctx.drawImage(logo, 73, 67, 227, 227);
-  fitText(ctx, 'LOCOLINHO', 755, 138, 820, 89);
-  fitText(ctx, 'DER WOCHE', 755, 233, 820, 83, '#ff4854');
+  ctx.save();
   ctx.beginPath();
-  ctx.arc(627, 554, 210, 0, Math.PI * 2);
-  ctx.strokeStyle = '#ff4854';
-  ctx.lineWidth = 6;
+  ctx.arc(159, 158, 83, 0, Math.PI * 2);
+  ctx.clip();
+  ctx.drawImage(logo, 76, 75, 166, 166);
+  ctx.restore();
+
+  fitText(ctx, 'LOCOLINHO', 707, 126, 850, 106);
+  fitText(ctx, 'DER WOCHE', 707, 225, 850, 94, '#ffd56a');
+
+  const gold = ctx.createLinearGradient(395, 340, 835, 755);
+  gold.addColorStop(0, '#9e5823');
+  gold.addColorStop(0.45, '#fff0ab');
+  gold.addColorStop(1, '#bd7129');
+  ctx.beginPath();
+  ctx.arc(627, 554, 217, Math.PI * 0.76, Math.PI * 2.24);
+  ctx.strokeStyle = gold;
+  ctx.lineWidth = 11;
   ctx.stroke();
-  ctx.fillStyle = '#211419';
-  ctx.fillRect(233, 722, 788, 101);
-  fitText(ctx, 'POWER RANKING · PLATZ 1', 627, 860, 700, 31, '#ff8790');
+
+  ctx.fillStyle = gold;
+  ctx.beginPath();
+  ctx.moveTo(225, 719);
+  ctx.lineTo(1029, 719);
+  ctx.lineTo(975, 826);
+  ctx.lineTo(279, 826);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#180e18';
+  ctx.fillRect(280, 729, 694, 87);
+
+  fitText(ctx, 'POWER RANKING · PLATZ 1', 627, 860, 700, 31, '#ffd78d');
   for (const [x, label] of [[274, 'SPIELE'], [628, 'Ø RATING'], [979, 'MOTM']]) {
-    ctx.fillStyle = '#211419';
+    ctx.fillStyle = '#190e1a';
     ctx.fillRect(x - 135, 973, 270, 144);
-    fitText(ctx, label, x, 1086, 230, 25, '#ff8790');
+    ctx.fillStyle = gold;
+    ctx.fillRect(x - 135, 973, 270, 4);
+    fitText(ctx, label, x, 1086, 230, 25, '#ffbd92');
   }
 }
 

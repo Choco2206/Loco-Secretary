@@ -655,11 +655,17 @@ async function archiveWeekIfNeeded(client, guild) {
     if (!CHANNELS.playerOfWeek) return;
     const archives = store.load().weeklyArchive;
     const pending = Object.entries(archives).filter(([, archive]) => archive.publicationStatus === 'pending'
-      || (archive.publicationStatus === 'posted' && archive.textMessageId && archive.textVersion !== TEXT_VERSION));
+      || (archive.publicationStatus === 'posted' && (
+        (awardBranding && archive.channelId !== CHANNELS.playerOfWeek)
+        || (archive.textMessageId && archive.textVersion !== TEXT_VERSION)
+      )));
     if (!pending.length) return;
     const target = await channel(client, CHANNELS.playerOfWeek);
     if (!target?.isTextBased()) throw new Error('Loco-der-Woche-Kanal nicht erreichbar.');
     for (const [key, archive] of pending) {
+      if (awardBranding && archive.channelId !== CHANNELS.playerOfWeek) {
+        Object.assign(archive, { publicationStatus: 'pending', messageId: null, textMessageId: null });
+      }
       // Keep the archived podium and scores; recover only missing counting statistics.
       const data = store.load();
       const recovered = aggregateRanking(data, new Set(archive.ranking.map((row) => row.discordId)), key);
@@ -674,7 +680,7 @@ async function archiveWeekIfNeeded(client, guild) {
       await publishAward({
         target, guild, botId: client.user.id, key, archive, branding: awardBranding,
         savePublication: (publication) => store.update((next) => {
-          Object.assign(next.weeklyArchive[key], publication, { ranking: archive.ranking });
+          Object.assign(next.weeklyArchive[key], publication, { ranking: archive.ranking, channelId: target.id });
           return next;
         }),
       });
@@ -1043,7 +1049,7 @@ const squad = createRanking({
 });
 
 const locolinho = createRanking({
-  channels: { admin: '1570499656004411572', ranking: '1570488814567428106', playerOfWeek: '1570488814567428106' },
+  channels: { admin: '1570499656004411572', ranking: '1570488814567428106', playerOfWeek: '1570488841981403226' },
   roleId: '1570482104788197409',
   store: squadStore.locolinho,
   clubName: 'Locolinho',
