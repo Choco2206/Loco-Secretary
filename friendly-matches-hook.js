@@ -2,8 +2,7 @@
 const { Client, Events } = require('discord.js');
 const { createService } = require('./friendly-matches/service');
 const { createStore } = require('./friendly-matches/store');
-const { club: LOCOLINHO,
-          onMatches: locolinhoReports.recordMatches, store: locolinhoReports } = require('./weekly-report/locolinho');
+const { club: LOCOLINHO, store: locolinhoReports } = require('./weekly-report/locolinho');
 module.exports = function installFriendlyMatchesHook() {
   if (Client.prototype.__friendlyMatchesHook) return;
   Client.prototype.__friendlyMatchesHook = true;
