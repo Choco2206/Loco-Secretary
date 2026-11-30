@@ -11,62 +11,25 @@ const SQUAD_AWARD = { title: 'Loco der Woche', clubName: 'Loco Squad', roleId: '
 const LOCOLINHO_AWARD = { title: 'Locolinho der Woche', clubName: 'Locolinho', roleId: '1570482104788197409' };
 
 async function drawLocolinhoLayout(ctx) {
-  ctx.fillStyle = '#09080d';
-  ctx.fillRect(0, 0, 1254, 1254);
+  const stadium = await loadImage(path.join(__dirname, '..', 'assets', 'locolinho-award-stadium.jpg'));
+  ctx.drawImage(stadium, 0, 0, 1254, 1254);
 
-  const spotlight = ctx.createRadialGradient(627, 500, 50, 627, 500, 780);
-  spotlight.addColorStop(0, '#982b34');
-  spotlight.addColorStop(0.5, '#400d20');
-  spotlight.addColorStop(1, '#09080d');
-  ctx.fillStyle = spotlight;
-  ctx.fillRect(0, 0, 1254, 1254);
-
-  for (const edge of [0, 1254]) {
-    ctx.save();
-    ctx.translate(edge, 0);
-    ctx.scale(edge === 0 ? 1 : -1, 1);
-    const beam = ctx.createLinearGradient(0, 260, 440, 860);
-    beam.addColorStop(0, '#ff556180');
-    beam.addColorStop(1, '#ff556100');
-    ctx.fillStyle = beam;
-    for (const offset of [0, 58, 146]) {
-      ctx.beginPath();
-      ctx.moveTo(0, 240 + offset);
-      ctx.lineTo(0, 280 + offset);
-      ctx.lineTo(510, 880 + offset);
-      ctx.closePath();
-      ctx.fill();
-    }
-    for (let i = 0; i < 6; i++) {
-      ctx.fillStyle = '#ffc6a7';
-      ctx.fillRect(69 + i * 31, 306 - i * 13, 19, 5);
-    }
-    ctx.restore();
-  }
-
-  ctx.strokeStyle = '#aa4248';
-  ctx.lineWidth = 2;
-  ctx.strokeRect(34, 34, 1186, 1186);
-  const logo = await loadImage(path.join(__dirname, '..', 'assets', 'locolinho-award-logo.jpg'));
-  ctx.save();
-  ctx.beginPath();
-  ctx.arc(159, 158, 83, 0, Math.PI * 2);
-  ctx.clip();
-  ctx.drawImage(logo, 76, 75, 166, 166);
-  ctx.restore();
-
-  fitText(ctx, 'LOCOLINHO', 707, 126, 850, 106);
-  fitText(ctx, 'DER WOCHE', 707, 225, 850, 94, '#ffd56a');
+  fitText(ctx, 'LOCOLINHO', 627, 119, 1080, 112, '#fff5e8');
+  fitText(ctx, 'DER WOCHE', 627, 223, 1050, 100, '#ffd56a');
 
   const gold = ctx.createLinearGradient(395, 340, 835, 755);
   gold.addColorStop(0, '#9e5823');
   gold.addColorStop(0.45, '#fff0ab');
   gold.addColorStop(1, '#bd7129');
+  ctx.save();
+  ctx.shadowColor = '#ff471e';
+  ctx.shadowBlur = 28;
   ctx.beginPath();
-  ctx.arc(627, 554, 217, Math.PI * 0.76, Math.PI * 2.24);
+  ctx.arc(627, 503, 205, 0, Math.PI * 2);
   ctx.strokeStyle = gold;
-  ctx.lineWidth = 11;
+  ctx.lineWidth = 12;
   ctx.stroke();
+  ctx.restore();
 
   ctx.fillStyle = gold;
   ctx.beginPath();
@@ -123,7 +86,8 @@ function fitText(ctx, value, x, y, maxWidth, size, color = '#ffffff') {
 }
 
 async function renderAward(row, key, displayName, avatarUrl, branding = SQUAD_AWARD) {
-  const background = branding === LOCOLINHO_AWARD ? null : await loadImage(TEMPLATE);
+  const isLocolinho = branding === LOCOLINHO_AWARD;
+  const background = isLocolinho ? null : await loadImage(TEMPLATE);
   const canvas = createCanvas(background?.width ?? 1254, background?.height ?? 1254);
   const ctx = canvas.getContext('2d');
   if (background) ctx.drawImage(background, 0, 0);
@@ -131,12 +95,17 @@ async function renderAward(row, key, displayName, avatarUrl, branding = SQUAD_AW
   // Coordinates refer to the approved square template's 1254px design grid.
   ctx.scale(canvas.width / 1254, canvas.height / 1254);
   ctx.save();
-  // The foreground nameplate overlaps the bottom of the portrait frame.
+  const portraitY = isLocolinho ? 503 : 554;
+  const portraitRadius = isLocolinho ? 199 : 205;
+  const portraitSize = portraitRadius * 2;
+  if (!isLocolinho) {
+    // The Squad template crops the lower edge of the portrait above the nameplate.
+    ctx.beginPath();
+    ctx.rect(400, 340, 454, 365);
+    ctx.clip();
+  }
   ctx.beginPath();
-  ctx.rect(400, 340, 454, 365);
-  ctx.clip();
-  ctx.beginPath();
-  ctx.arc(627, 554, 205, 0, Math.PI * 2);
+  ctx.arc(627, portraitY, portraitRadius, 0, Math.PI * 2);
   ctx.clip();
   let avatar = null;
   if (avatarUrl) {
@@ -150,12 +119,12 @@ async function renderAward(row, key, displayName, avatarUrl, branding = SQUAD_AW
   }
   if (avatar) {
     const side = Math.min(avatar.width, avatar.height);
-    ctx.drawImage(avatar, (avatar.width - side) / 2, (avatar.height - side) / 2, side, side, 422, 349, 410, 410);
+    ctx.drawImage(avatar, (avatar.width - side) / 2, (avatar.height - side) / 2, side, side, 627 - portraitRadius, portraitY - portraitRadius, portraitSize, portraitSize);
   } else {
     ctx.fillStyle = '#171717';
-    ctx.fillRect(422, 349, 410, 410);
+    ctx.fillRect(627 - portraitRadius, portraitY - portraitRadius, portraitSize, portraitSize);
     const initials = [...String(displayName || row.playerName)].slice(0, 2).join('').toUpperCase();
-    fitText(ctx, initials, 627, 554, 300, 110);
+    fitText(ctx, initials, 627, portraitY, 300, 110);
   }
   ctx.restore();
   fitText(ctx, displayName || row.playerName, 627, 771, 720, 45);
