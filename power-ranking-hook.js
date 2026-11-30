@@ -383,7 +383,7 @@ function scoringExplanationFields() {
   const icons = { goalkeeper: '🧤', defender: '🛡️', midfielder: '⚙️', forward: '⚡' };
   const fields = [{
     name: '📖 So werden die Punkte berechnet',
-    value: `Die Punkte jedes gewerteten Spiels werden zur Wochensumme addiert. Für jede Position gelten **maximal ${MAX_POINTS_PER_MATCH} Punkte pro Spiel**. EA-Spielnote und Man of the Match werden als Statistik angezeigt. Pässe zählen in vollen 10er-Blöcken je Spiel.`,
+    value: `Die Punkte jedes gewerteten Spiels werden zur Wochensumme addiert. Für jede Position gelten **maximal ${MAX_POINTS_PER_MATCH} Punkte pro Spiel**. EA-Spielnote und Man of the Match werden als Statistik angezeigt. Pässe zählen in vollen 5er-Blöcken je Spiel.`,
   }];
   for (const [position, label] of Object.entries(POSITION_LABELS)) {
     const scoring = SCORING[position];
@@ -393,7 +393,7 @@ function scoringExplanationFields() {
     ];
     if (scoring.cleanSheet) parts.push(`Zu null: **+${number(scoring.cleanSheet)}**`);
     if (scoring.tackle) parts.push(`Erfolgreiches Tackling: **+${number(scoring.tackle)}**`);
-    if (scoring.tenPasses) parts.push(`Je 10 erfolgreiche Pässe: **+${number(scoring.tenPasses)}**`);
+    if (scoring.fivePasses) parts.push(`Je 5 erfolgreiche Pässe: **+${number(scoring.fivePasses)}**`);
     if (scoring.save) parts.push(`Parade: **+${number(scoring.save)}**`);
     fields.push({ name: `${icons[position]} ${label}`, value: parts.join(' · ') });
   }

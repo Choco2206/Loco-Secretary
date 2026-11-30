@@ -25,6 +25,17 @@ test('Starke Spiele auf allen Positionen erzielen vergleichbare Punkte und haben
   }
 });
 
+test('Passpunkte zählen pro vollem Fünferblock', () => {
+  const points = (position, passesMade) => scorePerformance({ position, passesMade });
+  assert.equal(points('goalkeeper', 28), 0);
+  assert.equal(points('defender', 4), 0);
+  assert.equal(points('defender', 5), 0.5);
+  assert.equal(points('defender', 28), 2.5);
+  assert.equal(points('midfielder', 28), 5);
+  assert.equal(points('midfielder', 30), 6);
+  assert.equal(points('forward', 28), 2.5);
+});
+
 test('Montag vor 07 Uhr gehört zur vorherigen Rankingwoche', () => {
   assert.equal(weekKey('2026-09-14T04:59:00.000Z'), '2026-W37'); // 06:59 Uhr Berlin
   assert.equal(weekKey('2026-09-14T05:00:00.000Z'), '2026-W38'); // 07:00 Uhr Berlin

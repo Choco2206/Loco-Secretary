@@ -121,7 +121,7 @@ test('Alle drei Plätze zeigen vollständige Leistungswerte innerhalb des Discor
   }
   assert.ok(text.length <= 2000, `Textlänge: ${text.length}`);
   assert.match(text, /Vorlagen: \*\*6\*\*/);
-  assert.match(text, /Pässe zählen je volle 10 pro Spiel/);
+  assert.match(text, /Pässe zählen je volle 5 pro Spiel/);
 });
 
 test('Archivierter Wochenbeitrag wird einmal bearbeitet ohne neuen Post oder Ping', async () => {
