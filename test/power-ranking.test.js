@@ -11,19 +11,18 @@ const {
   weekKey,
 } = require('../power-ranking-hook')._test;
 
-test('Punkteformel bewertet die vereinbarten Positionsleistungen', () => {
-  assert.equal(scorePerformance({
-    position: 'goalkeeper', rating: 7, saves: 6, cleanSheets: 1, goals: 1,
-  }), 82);
-  assert.equal(scorePerformance({
-    position: 'forward', rating: 8, goals: 2, assists: 1, passesMade: 20,
-  }), 43);
-  assert.equal(scorePerformance({
-    position: 'defender', rating: 8, tacklesMade: 5, cleanSheets: 1, passesMade: 40, assists: 1,
-  }), 46);
-  assert.equal(scorePerformance({
-    position: 'midfielder', rating: 8, goals: 1, assists: 1, tacklesMade: 2, passesMade: 29,
-  }), 29.8);
+test('Starke Spiele auf allen Positionen erzielen vergleichbare Punkte und haben dasselbe Limit', () => {
+  const examples = [
+    { position: 'goalkeeper', saves: 5, cleanSheets: 1 },
+    { position: 'defender', tacklesMade: 4, passesMade: 20, cleanSheets: 1 },
+    { position: 'midfielder', assists: 1, passesMade: 30, tacklesMade: 2, cleanSheets: 1 },
+    { position: 'forward', goals: 1, assists: 1, passesMade: 20 },
+  ];
+  for (const row of examples) {
+    assert.equal(scorePerformance({ ...row, rating: 4 }), 15);
+    assert.equal(scorePerformance({ ...row, rating: 10, manOfTheMatch: 1 }), 15);
+    assert.equal(scorePerformance({ ...row, goals: 20 }), 20);
+  }
 });
 
 test('Montag vor 07 Uhr gehört zur vorherigen Rankingwoche', () => {
@@ -47,7 +46,7 @@ test('EA-Match wird für den verbundenen Club normalisiert', () => {
   const parsed = parseMatch(match, { clubId: '46978' }, '2026-09-09T20:00:00.000Z');
   assert.equal(parsed.id, 'match-1');
   assert.equal(parsed.opponentName, 'Gegner');
-  assert.equal(parsed.performances[0].points, 35);
+  assert.equal(parsed.performances[0].points, 18);
 });
 
 test('Gesamtranking summiert nur verknüpfte, berechtigte und aktive Spiele', () => {
@@ -65,7 +64,7 @@ test('Gesamtranking summiert nur verknüpfte, berechtigte und aktive Spiele', ()
   };
   const ranking = aggregateRanking(data, new Set(['discord1']), targetWeek);
   assert.equal(ranking.length, 1);
-  assert.equal(ranking[0].points, 29.5);
+  assert.equal(ranking[0].points, 14);
   assert.equal(aggregateRanking(data, new Set(['discord1']), targetWeek, { useStoredPoints: true })[0].points, 40);
   assert.equal(ranking[0].matches, 1);
   assert.equal(ranking[0].passesMade, 10);

@@ -1,10 +1,11 @@
 'use strict';
 
+const MAX_POINTS_PER_MATCH = 20;
 const SCORING = Object.freeze({
-  goalkeeper: Object.freeze({ rating: 1.5, goal: 1.5, assist: 2, cleanSheet: 10, tackle: 0, tenPasses: 0, save: 10, manOfTheMatch: 3 }),
-  defender: Object.freeze({ rating: 1.25, goal: 3, assist: 4, cleanSheet: 8, tackle: 4, tenPasses: 1, save: 0, manOfTheMatch: 3 }),
-  midfielder: Object.freeze({ rating: 1.1, goal: 6, assist: 7, cleanSheet: 3, tackle: 2, tenPasses: 2, save: 0, manOfTheMatch: 3 }),
-  forward: Object.freeze({ rating: 1, goal: 12.5, assist: 8, cleanSheet: 0, tackle: 0, tenPasses: 1, save: 0, manOfTheMatch: 3 }),
+  goalkeeper: Object.freeze({ goal: 1.5, assist: 2, cleanSheet: 5, tackle: 0, tenPasses: 0, save: 2 }),
+  defender: Object.freeze({ goal: 3, assist: 3, cleanSheet: 5, tackle: 2, tenPasses: 1, save: 0 }),
+  midfielder: Object.freeze({ goal: 6, assist: 5, cleanSheet: 1, tackle: 1.5, tenPasses: 2, save: 0 }),
+  forward: Object.freeze({ goal: 8, assist: 5, cleanSheet: 0, tackle: 0, tenPasses: 1, save: 0 }),
 });
 
 const POSITION_LABELS = Object.freeze({
@@ -30,16 +31,14 @@ function scorePerformance(row) {
 
   const passesBlocks = Math.floor(Math.max(0, Number(row.passesMade) || 0) / 10);
   const points =
-    (Number(row.rating) || 0) * scoring.rating
-    + (Number(row.goals) || 0) * scoring.goal
+    (Number(row.goals) || 0) * scoring.goal
     + (Number(row.assists) || 0) * scoring.assist
     + (Number(row.cleanSheets) || 0) * scoring.cleanSheet
     + (Number(row.tacklesMade) || 0) * scoring.tackle
     + passesBlocks * scoring.tenPasses
-    + (Number(row.saves) || 0) * scoring.save
-    + (Number(row.manOfTheMatch) || 0) * scoring.manOfTheMatch;
+    + (Number(row.saves) || 0) * scoring.save;
 
-  return Number(points.toFixed(2));
+  return Math.min(points, MAX_POINTS_PER_MATCH);
 }
 
-module.exports = { POSITION_LABELS, SCORING, normalizePosition, scorePerformance };
+module.exports = { MAX_POINTS_PER_MATCH, POSITION_LABELS, SCORING, normalizePosition, scorePerformance };

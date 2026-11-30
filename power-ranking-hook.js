@@ -19,7 +19,7 @@ const {
 } = require('discord.js');
 const { getClubMembers, getFriendlyMatches, searchClubs } = require('./power-ranking/ea-client');
 const squadStore = require('./power-ranking/store');
-const { POSITION_LABELS, SCORING, normalizePosition, scorePerformance } = require('./power-ranking/scoring');
+const { MAX_POINTS_PER_MATCH, POSITION_LABELS, SCORING, normalizePosition, scorePerformance } = require('./power-ranking/scoring');
 const { publishAward, TEXT_VERSION, LOCOLINHO_AWARD } = require('./power-ranking/weekly-award');
 
 function createRanking({ channels: CHANNELS, roleId, store, clubName, componentPrefix = '', awardBranding, title = 'Loco Power Ranking' }) {
@@ -363,10 +363,7 @@ function aggregateRanking(data, eligibleDiscordIds, targetWeek = weekKey(), { us
       averageRating: Number((row.ratingTotal / row.matches).toFixed(2)),
     };
   }).sort((a, b) => b.points - a.points
-    || b.matches - a.matches
-    || b.pointsPerGame - a.pointsPerGame
-    || b.averageRating - a.averageRating
-    || b.manOfTheMatch - a.manOfTheMatch);
+    || b.matches - a.matches);
 }
 
 function points(value) {
@@ -386,12 +383,11 @@ function scoringExplanationFields() {
   const icons = { goalkeeper: '🧤', defender: '🛡️', midfielder: '⚙️', forward: '⚡' };
   const fields = [{
     name: '📖 So werden die Punkte berechnet',
-    value: 'Die Punkte jedes gewerteten Spiels werden zur Wochensumme addiert. Es zählt die im jeweiligen Spiel gespielte Positionsgruppe. **EA-Man-of-the-Match: +3 Punkte** für alle Positionen. Zu null bedeutet: kein Gegentor. Pässe zählen in vollen 10er-Blöcken je Spiel (z. B. 29 erfolgreiche Pässe = 2 Blöcke).',
+    value: `Die Punkte jedes gewerteten Spiels werden zur Wochensumme addiert. Für jede Position gelten **maximal ${MAX_POINTS_PER_MATCH} Punkte pro Spiel**. EA-Spielnote und Man of the Match werden als Statistik angezeigt. Pässe zählen in vollen 10er-Blöcken je Spiel.`,
   }];
   for (const [position, label] of Object.entries(POSITION_LABELS)) {
     const scoring = SCORING[position];
     const parts = [
-      `EA-Rating × **${number(scoring.rating)}**`,
       `Tor: **+${number(scoring.goal)}**`,
       `Vorlage: **+${number(scoring.assist)}**`,
     ];
@@ -403,7 +399,7 @@ function scoringExplanationFields() {
   }
   fields.push({
     name: '🏆 Wer steht vorne?',
-    value: 'Die höchste Gesamtpunktzahl gewinnt. Bei Gleichstand entscheiden der Reihe nach: mehr Spiele, mehr Punkte pro Spiel, höhere Durchschnittsbewertung, mehr EA-Man-of-the-Match-Auszeichnungen. Positionsführende werden nach der am häufigsten gespielten Positionsgruppe zugeordnet. Es zählen nur verknüpfte Spieler mit der passenden Clubrolle und freigegebene Spiele aus den gestarteten Wertungszeiträumen.',
+    value: 'Die höchste Gesamtpunktzahl gewinnt. Bei gleicher Punktzahl zählen zuerst mehr gewertete Spiele. Positionsführende werden nach der am häufigsten gespielten Positionsgruppe zugeordnet. Es zählen nur verknüpfte Spieler mit der passenden Clubrolle und freigegebene Spiele aus den gestarteten Wertungszeiträumen.',
   });
   return fields;
 }
