@@ -180,7 +180,7 @@ function awardTextPayload(ranking, key, branding = SQUAD_AWARD) {
       ...podium,
       ...(podium.length ? ['', 'Auch an euch: starke Leistung, verdient auf dem Podium! 👏'] : []),
       '',
-      'Die Punkte werden pro Spiel nach der gespielten Position gewichtet und über die Woche addiert. Pässe zählen je volle 10 pro Spiel.',
+      'Die Punkte werden pro Spiel nach der gespielten Position gewichtet und über die Woche addiert. Pässe zählen je volle 5 pro Spiel.',
       `Neue Woche, neue Chance. **Vamos, ${branding.clubName}!** 🔴⚫`,
       '',
       `📅 **${week.label} · ${week.range}**`,
