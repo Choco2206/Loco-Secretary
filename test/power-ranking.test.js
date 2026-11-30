@@ -13,14 +13,17 @@ const {
 
 test('Punkteformel bewertet die vereinbarten Positionsleistungen', () => {
   assert.equal(scorePerformance({
-    position: 'goalkeeper', rating: 7, saves: 6, cleanSheets: 1,
-  }), 28);
+    position: 'goalkeeper', rating: 7, saves: 6, cleanSheets: 1, goals: 1,
+  }), 82);
   assert.equal(scorePerformance({
     position: 'forward', rating: 8, goals: 2, assists: 1, passesMade: 20,
   }), 43);
   assert.equal(scorePerformance({
     position: 'defender', rating: 8, tacklesMade: 5, cleanSheets: 1, passesMade: 40, assists: 1,
-  }), 33.25);
+  }), 46);
+  assert.equal(scorePerformance({
+    position: 'midfielder', rating: 8, goals: 1, assists: 1, tacklesMade: 2, passesMade: 29,
+  }), 29.8);
 });
 
 test('Montag vor 07 Uhr gehört zur vorherigen Rankingwoche', () => {
@@ -53,7 +56,7 @@ test('Gesamtranking summiert nur verknüpfte, berechtigte und aktive Spiele', ()
     links: { discord1: { clubId: '46978', playerId: null, playerName: 'Choco' } },
     matches: {
       a: { clubId: '46978', timestamp: '2026-09-10T20:00:00.000Z', excluded: false, performances: [
-        { playerId: 'p1', playerName: 'Choco', position: 'forward', rating: 8, goals: 1, assists: 1, passesMade: 10, tacklesMade: 4, points: 29.5 },
+        { playerId: 'p1', playerName: 'Choco', position: 'forward', rating: 8, goals: 1, assists: 1, passesMade: 10, tacklesMade: 4, points: 40 },
       ] },
       b: { clubId: '46978', timestamp: '2026-09-10T21:00:00.000Z', excluded: true, performances: [
         { playerId: 'p1', playerName: 'Choco', position: 'forward', rating: 10, goals: 10, points: 135 },
@@ -63,6 +66,7 @@ test('Gesamtranking summiert nur verknüpfte, berechtigte und aktive Spiele', ()
   const ranking = aggregateRanking(data, new Set(['discord1']), targetWeek);
   assert.equal(ranking.length, 1);
   assert.equal(ranking[0].points, 29.5);
+  assert.equal(aggregateRanking(data, new Set(['discord1']), targetWeek, { useStoredPoints: true })[0].points, 40);
   assert.equal(ranking[0].matches, 1);
   assert.equal(ranking[0].passesMade, 10);
   assert.equal(ranking[0].tacklesMade, 4);
