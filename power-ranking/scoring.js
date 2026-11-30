@@ -1,9 +1,9 @@
 'use strict';
 
 const SCORING = Object.freeze({
-  goalkeeper: Object.freeze({ rating: 1.5, goal: 10, assist: 7.5, cleanSheet: 10, tackle: 0, tenPasses: 0, save: 1.25, manOfTheMatch: 3 }),
-  defender: Object.freeze({ rating: 1.25, goal: 10, assist: 7.5, cleanSheet: 8, tackle: 0.75, tenPasses: 1, save: 0, manOfTheMatch: 3 }),
-  midfielder: Object.freeze({ rating: 1.1, goal: 10, assist: 7.5, cleanSheet: 3, tackle: 0.5, tenPasses: 1, save: 0, manOfTheMatch: 3 }),
+  goalkeeper: Object.freeze({ rating: 1.5, goal: 1.5, assist: 2, cleanSheet: 10, tackle: 0, tenPasses: 0, save: 10, manOfTheMatch: 3 }),
+  defender: Object.freeze({ rating: 1.25, goal: 3, assist: 4, cleanSheet: 8, tackle: 4, tenPasses: 1, save: 0, manOfTheMatch: 3 }),
+  midfielder: Object.freeze({ rating: 1.1, goal: 6, assist: 7, cleanSheet: 3, tackle: 2, tenPasses: 2, save: 0, manOfTheMatch: 3 }),
   forward: Object.freeze({ rating: 1, goal: 12.5, assist: 8, cleanSheet: 0, tackle: 0, tenPasses: 1, save: 0, manOfTheMatch: 3 }),
 });
 

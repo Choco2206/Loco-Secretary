@@ -313,7 +313,7 @@ async function ensureAdminPanel(client, guild) {
   if (message.id !== data.messages.admin) store.update((next) => { next.messages.admin = message.id; return next; });
 }
 
-function aggregateRanking(data, eligibleDiscordIds, targetWeek = weekKey()) {
+function aggregateRanking(data, eligibleDiscordIds, targetWeek = weekKey(), { useStoredPoints = false } = {}) {
   const linkByPlayerId = new Map();
   const linkByPlayerName = new Map();
   for (const [discordId, link] of Object.entries(data.links)) {
@@ -337,7 +337,8 @@ function aggregateRanking(data, eligibleDiscordIds, targetWeek = weekKey()) {
         ratingTotal: 0, goals: 0, assists: 0, saves: 0, cleanSheets: 0,
         manOfTheMatch: 0, tacklesMade: 0, passesMade: 0, positions: {},
       };
-      row.points += Number(performance.points ?? scorePerformance(performance));
+      const storedPoints = useStoredPoints || !normalizePosition(performance.position) ? performance.points : null;
+      row.points += Number(storedPoints ?? scorePerformance(performance));
       row.matches += 1;
       row.ratingTotal += Number(performance.rating) || 0;
       row.goals += Number(performance.goals) || 0;
@@ -668,7 +669,7 @@ async function archiveWeekIfNeeded(client, guild) {
       }
       // Keep the archived podium and scores; recover only missing counting statistics.
       const data = store.load();
-      const recovered = aggregateRanking(data, new Set(archive.ranking.map((row) => row.discordId)), key);
+      const recovered = aggregateRanking(data, new Set(archive.ranking.map((row) => row.discordId)), key, { useStoredPoints: true });
       archive.ranking = archive.ranking.map((row) => {
         const source = recovered.find((item) => item.discordId === row.discordId);
         if (!source || source.matches !== row.matches || source.points !== row.points) return row;
