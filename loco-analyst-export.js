@@ -40,5 +40,35 @@ async function tick(name, store, report){
  console.log('[loco-analyst] '+name+': '+rows.length+' Spiele, '+links.length+' Zuordnungen synchronisiert.');
  }catch(e){console.warn('[loco-analyst] '+name+': Export fehlgeschlagen:',e.message)}finally{busy.delete(name)}
 }
-function start(){if(!enabled())return;const run=()=>{void tick('Loco Squad',ranking,weekly);void tick('Locolinho',ranking.locolinho,locolinho.store)};run();const timer=setInterval(run,10*60*1000);timer.unref?.()}
+function start(){if(!enabled())return;startOAuth();const run=()=>{void tick('Loco Squad',ranking,weekly);void tick('Locolinho',ranking.locolinho,locolinho.store)};run();const timer=setInterval(run,10*60*1000);timer.unref?.()}
+
+let oauthBusy=false;
+async function oauthRequest(body){
+ const res=await fetch('https://loco-analyst.springlute1.chatgpt.site/api/oauth/relay',{method:'POST',redirect:'error',headers:{'content-type':'application/json','OAI-Sites-Authorization':'Bearer '+process.env.LOCO_ANALYST_SITE_TOKEN,'x-loco-ingest-key':process.env.LOCO_ANALYST_INGEST_KEY},body:JSON.stringify(body),signal:AbortSignal.timeout(10000)});
+ if(!res.ok)throw Error('Relay HTTP '+res.status);
+ return res.json();
+}
+async function oauthTick(){
+ if(oauthBusy||!enabled()||!process.env.DISCORD_CLIENT_SECRET)return;
+ oauthBusy=true;
+ try{
+  const {job}=await oauthRequest({action:'claim'});
+  if(!job)return;
+  let discordId=null;
+  try{
+   const token=await fetch('https://discord.com/api/v10/oauth2/token',{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams({client_id:'1480345795461906573',client_secret:process.env.DISCORD_CLIENT_SECRET,grant_type:'authorization_code',code:job.code,redirect_uri:'https://loco-analyst.springlute1.chatgpt.site/auth/discord/callback'}),signal:AbortSignal.timeout(10000)});
+   if(!token.ok)throw Error('Discord OAuth HTTP '+token.status);
+   const grant=await token.json();
+   const profile=await fetch('https://discord.com/api/v10/users/@me',{headers:{authorization:'Bearer '+grant.access_token},signal:AbortSignal.timeout(10000)});
+   if(!profile.ok)throw Error('Discord profile HTTP '+profile.status);
+   const me=await profile.json();
+   if(/^\d{15,22}$/.test(String(me.id)))discordId=String(me.id);
+  }catch(e){console.warn('[loco-analyst] OAuth-Austausch fehlgeschlagen');}
+  await oauthRequest({action:'complete',id:job.id,discordId});
+  console.log('[loco-analyst] Discord-Verknüpfung '+(discordId?'erfolgreich':'fehlgeschlagen'));
+ }catch(e){console.warn('[loco-analyst] OAuth-Relay vorübergehend nicht verfügbar');}
+ finally{oauthBusy=false}
+}
+function startOAuth(){if(!enabled()||!process.env.DISCORD_CLIENT_SECRET)return;void oauthTick();const t=setInterval(()=>void oauthTick(),30000);t.unref?.();console.log('[loco-analyst] Discord OAuth-Relay aktiv');}
+
 module.exports={capture,start};
