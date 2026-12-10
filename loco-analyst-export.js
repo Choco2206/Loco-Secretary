@@ -6,7 +6,7 @@ const weekly = require('./weekly-report/store');
 const locolinho = require('./weekly-report/locolinho');
 const pending = new Map(), busy = new Set();
 const URL = 'https://loco-analyst.springlute1.chatgpt.site/api/ingest';
-const enabled = () => Boolean(process.env.LOCO_ANALYST_SITE_TOKEN && process.env.LOCO_ANALYST_INGEST_KEY);
+const enabled = () => Boolean(process.env.LOCO_ANALYST_INGEST_KEY?.trim());
 const date = t => new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Berlin',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(t));
 function row(m, club) {
   return {id:String(m.id),date:date(m.timestamp),timestamp:m.timestamp,opponent:m.opponent.name,competition:'EA Freundschaftsspiel / externer Wettbewerb',venue:'Unbekannt',gf:m.own.goals,ga:m.opponent.goals,opponentStats:{shots:m.opponent.shots,pass:m.opponent.passPercent,duels:m.opponent.tacklePercent,saves:m.opponent.saves},shots:m.own.shots,pass:m.own.passPercent,duels:m.own.tacklePercent,lineup:m.own.players.map(p=>p.name).sort().join(', '),players:m.own.players.map(p=>({id:p.id,name:p.name,g:p.goals,a:p.assists,rating:p.rating,position:p.position,passes:p.passes,attempts:p.passAttempts,tackles:p.tackles,tackleAttempts:p.tackleAttempts,shots:p.shots,saves:p.saves,seconds:p.secondsPlayed})),special:'EA-Spielzeit: '+m.minutes+' Minuten'};
@@ -20,7 +20,7 @@ function capture(raw, club) {
  } catch(e){console.warn('[loco-analyst] Capture fehlgeschlagen:',e.message);}
 }
 async function send(name, body) {
- const res=await fetch(URL,{method:'POST',redirect:'error',headers:{'content-type':'application/json','OAI-Sites-Authorization':'Bearer '+process.env.LOCO_ANALYST_SITE_TOKEN,'x-loco-ingest-key':process.env.LOCO_ANALYST_INGEST_KEY},body:JSON.stringify({club:name,...body}),signal:AbortSignal.timeout(15000)});
+ const res=await fetch(URL,{method:'POST',redirect:'error',headers:{'content-type':'application/json','x-loco-ingest-key':process.env.LOCO_ANALYST_INGEST_KEY},body:JSON.stringify({club:name,...body}),signal:AbortSignal.timeout(15000)});
  if(!res.ok)throw Error('HTTP '+res.status);
 }
 async function tick(name, store, report){
@@ -40,11 +40,11 @@ async function tick(name, store, report){
  console.log('[loco-analyst] '+name+': '+rows.length+' Spiele, '+links.length+' Zuordnungen synchronisiert.');
  }catch(e){console.warn('[loco-analyst] '+name+': Export fehlgeschlagen:',e.message)}finally{busy.delete(name)}
 }
-function start(){if(!enabled())return;startOAuth();const run=()=>{void tick('Loco Squad',ranking,weekly);void tick('Locolinho',ranking.locolinho,locolinho.store)};run();const timer=setInterval(run,10*60*1000);timer.unref?.()}
+function start(){if(!enabled()){console.warn('[loco-analyst] LOCO_ANALYST_INGEST_KEY fehlt oder ist leer');return;}startOAuth();const run=()=>{void tick('Loco Squad',ranking,weekly);void tick('Locolinho',ranking.locolinho,locolinho.store)};run();const timer=setInterval(run,10*60*1000);timer.unref?.()}
 
 let oauthBusy=false;
 async function oauthRequest(body){
- const res=await fetch('https://loco-analyst.springlute1.chatgpt.site/api/oauth/relay',{method:'POST',redirect:'error',headers:{'content-type':'application/json','OAI-Sites-Authorization':'Bearer '+process.env.LOCO_ANALYST_SITE_TOKEN,'x-loco-ingest-key':process.env.LOCO_ANALYST_INGEST_KEY},body:JSON.stringify(body),signal:AbortSignal.timeout(10000)});
+ const res=await fetch('https://loco-analyst.springlute1.chatgpt.site/api/oauth/relay',{method:'POST',redirect:'error',headers:{'content-type':'application/json','x-loco-ingest-key':process.env.LOCO_ANALYST_INGEST_KEY},body:JSON.stringify(body),signal:AbortSignal.timeout(10000)});
  if(!res.ok)throw Error('Relay HTTP '+res.status);
  return res.json();
 }
@@ -66,9 +66,9 @@ async function oauthTick(){
   }catch(e){console.warn('[loco-analyst] OAuth-Austausch fehlgeschlagen');}
   await oauthRequest({action:'complete',id:job.id,discordId});
   console.log('[loco-analyst] Discord-Verknüpfung '+(discordId?'erfolgreich':'fehlgeschlagen'));
- }catch(e){console.warn('[loco-analyst] OAuth-Relay vorübergehend nicht verfügbar');}
+ }catch(e){console.warn('[loco-analyst] OAuth-Relay vorübergehend nicht verfügbar:',e.message);}
  finally{oauthBusy=false}
 }
-function startOAuth(){if(!enabled()||!process.env.DISCORD_CLIENT_SECRET)return;void oauthTick();const t=setInterval(()=>void oauthTick(),30000);t.unref?.();console.log('[loco-analyst] Discord OAuth-Relay aktiv');}
+function startOAuth(){if(!enabled()||!process.env.DISCORD_CLIENT_SECRET?.trim()){console.warn('[loco-analyst] Discord OAuth nicht aktiv: Client Secret oder Ingest Key fehlt');return;}void oauthTick();const t=setInterval(()=>void oauthTick(),5000);t.unref?.();console.log('[loco-analyst] Discord OAuth-Relay aktiv');}
 
 module.exports={capture,start};
