@@ -1,4 +1,6 @@
 'use strict';
+let analyst = { start() {}, capture() {} };
+try { analyst = require('./loco-analyst-export'); } catch (e) { console.warn('[loco-analyst] optionaler Export nicht verfügbar:', e.message); }
 const { Client, Events } = require('discord.js');
 const { createService } = require('./friendly-matches/service');
 const { createStore } = require('./friendly-matches/store');
@@ -10,12 +12,13 @@ module.exports = function installFriendlyMatchesHook() {
   Client.prototype.login = function (...args) {
     const client = this;
     client.once(Events.ClientReady, () => {
+      try { analyst.start(); } catch (e) { console.warn('[loco-analyst] Start fehlgeschlagen:', e.message); }
       const services = [
-        ['Loco Squad', createService(client, { onMatches: require('./weekly-report/store').recordMatches })],
+        ['Loco Squad', createService(client, { onMatches: (raw, now) => { require('./weekly-report/store').recordMatches(raw, now); analyst.capture(raw); } })],
         [LOCOLINHO.clubName, createService(client, {
           ...createStore('friendlyMatchesLocolinho.json'),
           club: LOCOLINHO,
-          onMatches: locolinhoReports.recordMatches,
+          onMatches: (raw, now) => { locolinhoReports.recordMatches(raw, now); analyst.capture(raw, LOCOLINHO); },
           repairMatches: [],
           previewRequest: null,
         })],
