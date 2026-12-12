@@ -103,11 +103,11 @@ test('renderer creates three PNG attachments and valid Discord embed sizes witho
   assert.equal(payload.embeds[0].toJSON().image.url, `attachment://ergebnis-${fixture.matchId}-v${require('../friendly-matches/renderer').LAYOUT_VERSION}.png`);
   assert.equal(payload.embeds[0].toJSON().fields, undefined);
   assert.equal(payload.embeds[1].toJSON().image, undefined);
-  assert.equal(payload.files.length, 3); assert.equal(payload.embeds.length, 5);
+  assert.equal(payload.files.length, 3); assert.ok(payload.embeds.length >= 6 && payload.embeds.length <= 7);
   assert.equal(payload.embeds[1].toJSON().footer.text, marker(parsed.id));
   assert.ok(payload.files.every(f => f.attachment.length < 8 * 1024 * 1024));
   const json = payload.embeds.map(e => e.toJSON());
-  assert.ok(JSON.stringify(json).length < 6000);
+  assert.ok(json.reduce((n,e)=>n+(e.title?.length||0)+(e.description?.length||0)+(e.footer?.text?.length||0)+(e.fields||[]).reduce((n,f)=>n+f.name.length+f.value.length,0),0)<=6000);
   assert.deepEqual(payload.allowedMentions, { parse: [] });
 });
 

@@ -85,7 +85,6 @@ async function backfillAnalysis(channel, botId, rawMatches, data, save, options 
   for (const [id, entry] of Object.entries(data.posted)) {
     if (entry.suppressed) continue;
     const match = available.get(id);
-    if (match && options.enrichMatch) await options.enrichMatch(match);
     const short = knownShortDuration(entry, match);
     if (entry.imagesPresent !== false && entry.imageRepairVersion === IMAGE_REPAIR_VERSION && entry.durationPolicyVersion === 1 && short === null && (entry.layoutVersion || 1) >= LAYOUT_VERSION && entry.analysisPresent && ((entry.analysisVersion || 1) >= ANALYSIS_VERSION || !available.has(id))) continue;
     try {
@@ -104,6 +103,7 @@ async function backfillAnalysis(channel, botId, rawMatches, data, save, options 
       entry.durationPolicyVersion = 1;
       if (match?.durationSeconds > 0) entry.durationSeconds = match.durationSeconds;
       if (match && (entry.imagesPresent === false || entry.imageRepairVersion !== IMAGE_REPAIR_VERSION || (entry.layoutVersion || 1) < LAYOUT_VERSION || (entry.analysisVersion || 1) < ANALYSIS_VERSION)) {
+        if (options.enrichMatch) await options.enrichMatch(match);
         const payload = await (options.buildPayload || buildPayload)(match);
         assertImagePayload(payload);
         await message.edit({ ...payload, attachments: [] });
@@ -128,13 +128,13 @@ async function backfillAnalysis(channel, botId, rawMatches, data, save, options 
       const attachments = restoreAttachmentReferences(message, embeds);
 
       if (embeds.length > 10 || embedLength(embeds.map(e => e.toJSON())) > 6000) throw new Error('Discord-Embed-Limit würde überschritten.');
-      for (const e of embeds) if (/^Friendly Layout · \d+$/.test(e.data.footer?.text || '')) e.setFooter({ text: `Friendly Layout · ${LAYOUT_VERSION}` });
+      for (const e of embeds) if (match && /^Friendly Layout · \d+$/.test(e.data.footer?.text || '')) e.setFooter({ text: `Friendly Layout · ${LAYOUT_VERSION}` });
       if (JSON.stringify(before) !== JSON.stringify(embeds.map(e => e.toJSON()))) {
         await message.edit({ embeds, ...(message.attachments ? { attachments } : {}), allowedMentions: { parse: [] } });
         updated++;
         console.log(`[friendly-matches] Bestehender Post ${id}: Bildverweise repariert und verfügbare Matchanalyse ergänzt.`);
       }
-      entry.layoutVersion = LAYOUT_VERSION;
+      if (match) entry.layoutVersion = LAYOUT_VERSION;
 
       entry.analysisPresent = embeds.some(e => e.data.title?.startsWith('🔎 Matchanalyse · '));
       entry.analysisVersion = Number(/^Analyse v(\d+)/.exec(embeds.find(e => e.data.title?.startsWith('🔎 Matchanalyse · '))?.data.footer?.text || '')?.[1] || 1);
@@ -167,8 +167,9 @@ function createService(client, options = {}) {
       const p = localParts(now);
       // One last check at 04:00 captures the final games of the evening.
       const closing = Number(p.hour) === 4 && Number(p.minute) === 0;
+      const upgrade = deps.upgradeUntil && now.getTime() < Date.parse(deps.upgradeUntil);
       const latestPreview = deps.previewRequest?.latest && !previewDone && now.getTime() < new Date(deps.previewRequest.expiresAt).getTime();
-      if ((!isActive(now) && !closing && !latestPreview) || running) return;
+      if ((!isActive(now) && !closing && !latestPreview && !upgrade) || running) return;
       const slot = Math.floor(now.getTime() / POLL_MS);
       if (slot === lastSlot) return;
       lastSlot = slot;
@@ -191,7 +192,7 @@ function createService(client, options = {}) {
         for (const [id, entry] of Object.entries(data.matchCache)) if (now.getTime() - Date.parse(parse(entry.raw)?.timestamp) > 30*86400000) delete data.matchCache[id];
         deps.save(data);
         await deps.onMatches(raw, now);
-        const matches = candidates(Object.values(data.matchCache).map(entry => entry.raw), now, data.posted, club);
+        const matches = !isActive(now) && !closing ? [] : candidates(Object.values(data.matchCache).map(entry => entry.raw), now, data.posted, club);
         const latest = deps.previewRequest?.latest ? raw.map(parse).filter(Boolean)
           .filter(m => Date.parse(m.timestamp) <= now.getTime()).sort((a,b) => b.timestamp.localeCompare(a.timestamp))[0] : null;
         const resolvedRequest = deps.previewRequest?.latest

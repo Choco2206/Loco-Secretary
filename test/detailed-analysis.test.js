@@ -38,7 +38,7 @@ test('team narrative fits Discord limits without player rows or unsupported even
  const payload = await buildPayload(m,[null,null]); const embeds=payload.embeds.map(e=>e.toJSON());
  const n=embeds.reduce((n,e)=>n+(e.title?.length||0)+(e.description?.length||0)+(e.footer?.text?.length||0)+(e.fields||[]).reduce((n,f)=>n+f.name.length+f.value.length,0),0);
  assert.ok(n<=6000); assert.ok(embeds.every(e=>(e.fields||[]).every(f=>f.value.length<=1024)));
- const analysis=embeds.at(-1); assert.equal(analysis.fields.length,5); assert.doesNotMatch(JSON.stringify(analysis),/Passrichtungen|Richtungsaufteilung|Ballgewinne|→|↔/);
+ const analysis=embeds.find(e=>e.title?.startsWith("🔎 Matchanalyse")); assert.equal(analysis.fields.length,5); assert.doesNotMatch(JSON.stringify(analysis),/Passrichtungen|Richtungsaufteilung|Ballgewinne|→|↔/);
  assert.equal(analysis.fields.filter(f=>/ · /.test(f.name)).length,0);
  const partial=structuredClone(m); partial.own.players[0].events=null;
  assert.ok(!JSON.stringify(buildAnalysis(partial).toJSON()).includes('empfangene Pässe:'));

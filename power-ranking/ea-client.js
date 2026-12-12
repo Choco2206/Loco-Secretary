@@ -111,6 +111,7 @@ async function getClubMembers(clubId, platform) {
   const members = Array.isArray(payload?.members) ? payload.members : [];
   return members
     .map((member) => ({
+      proHeight: member?.proHeight,
       playerName: String(member?.name ?? member?.playername ?? member?.playerName ?? '').trim(),
     }))
     .filter((member) => member.playerName);

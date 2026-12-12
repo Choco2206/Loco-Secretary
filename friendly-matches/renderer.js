@@ -7,7 +7,8 @@ const { buildAnalysis } = require('./analysis');
 GlobalFonts.registerFromPath(path.join(__dirname, '..', 'assets', 'award-bold.ttf'), 'Friendly');
 const CREST_BASE = 'https://eafc24.content.easports.com/fifa/fltOnlineAssets/24B23FDE-7835-41C2-87A2-F453DFDB2E82/2024/fcweb/crests/256x256';
 const logoCache = new Map();
-const LAYOUT_VERSION = 10;
+const LAYOUT_VERSION = 11;
+const { extras } = require("./extras");
 const { positionLabel } = require('./lineup');
 const COLORS = { goalkeeper: ['#502918', '#ff9338'], defender: ['#49330f', '#ffd139'], midfielder: ['#123d2a', '#42e789'], forward: ['#1c315d', '#68a8ff'] };
 function display(n, digits = 0) { return n === null || n === undefined ? '–' : Number(n).toLocaleString('de-DE', { minimumFractionDigits: digits, maximumFractionDigits: digits }); }
@@ -95,25 +96,27 @@ function renderTable(team, logo = null) {
     text(ctx, team.name.split(/\s+/).map(s => s[0]).slice(0, 2).join(''), 67, 54, 13, '#ecedf0', 33, 'center');
   }
   text(ctx, team.name.toUpperCase(), 102, 54, 22, '#ecedf0', 1040);
-  const xs = [48, 565, 697, 795, 895, 1030, 1146];
-  ['Spieler', 'Pos', 'Rating', 'Tore', 'Assists', 'Pässe', 'Pass %'].forEach((h, i) => text(ctx, h, xs[i], 91, 16, '#9ca7b5', i ? 100 : 440, i ? 'right' : 'left'));
+  const xs = [48, 415, 515, 600, 685, 805, 890, 1000, 1146];
+  ['Spieler', 'Pos', 'Rating', 'Tore', 'Assists', 'Pässe', 'Pass %', 'Schüsse', 'Tacklings'].forEach((h, i) => text(ctx, h, xs[i], 91, 16, '#9ca7b5', i ? 105 : 300, i ? 'right' : 'left'));
   for (let i = 0; i < Math.max(1, team.players.length); i++) {
     const y = 125 + i * 42;
     ctx.strokeStyle = '#2a3038'; ctx.beginPath(); ctx.moveTo(42, y - 18); ctx.lineTo(1158, y - 18); ctx.stroke();
     const p = team.players[i];
     if (!p) { text(ctx, 'Keine Spielerwerte verfügbar', 48, y, 18); continue; }
-    text(ctx, p.name, 48, y, 20, '#ecedf0', p.motm ? 355 : 450);
-    if (p.motm) { ctx.fillStyle = '#d7ff56'; ctx.beginPath(); ctx.roundRect(420, y - 11, 66, 22, 10); ctx.fill(); text(ctx, 'MOTM', 453, y, 12, '#141a08', 58, 'center'); }
+    text(ctx, p.name, 48, y, 20, '#ecedf0', p.motm ? 235 : 300);
+    if (p.motm) { ctx.fillStyle = '#d7ff56'; ctx.beginPath(); ctx.roundRect(292, y - 11, 66, 22, 10); ctx.fill(); text(ctx, 'MOTM', 325, y, 12, '#141a08', 58, 'center'); }
     const [bg, fg] = COLORS[p.position] || ['#303640', '#b9c1cb'];
-    ctx.fillStyle = bg; ctx.beginPath(); ctx.roundRect(514, y - 13, 54, 26, 5); ctx.fill();
-    text(ctx, positionLabel(p), 541, y, 16, fg, 50, 'center');
+    ctx.fillStyle = bg; ctx.beginPath(); ctx.roundRect(364, y - 13, 54, 26, 5); ctx.fill();
+    text(ctx, positionLabel(p), 391, y, 16, fg, 50, 'center');
     const ratingColor = p.rating === null ? '#9ca7b5' : p.rating >= 8 ? '#d7ff56' : p.rating < 7 ? '#ff9338' : '#ecedf0';
     text(ctx, display(p.rating, 1), xs[2], y, 19, ratingColor, 90, 'right');
     text(ctx, p.goals === 0 ? '–' : display(p.goals), xs[3], y, 18, '#ecedf0', 90, 'right');
     text(ctx, p.assists === 0 ? '–' : display(p.assists), xs[4], y, 18, '#ecedf0', 90, 'right');
     text(ctx, `${display(p.passes)}/${display(p.passAttempts)}`, xs[5], y, 18, '#9ca7b5', 120, 'right');
     const rate = percent(p.passes, p.passAttempts);
-    text(ctx, rate === null ? '–' : `${rate} %`, xs[6], y, 18, '#ecedf0', 110, 'right');
+    text(ctx, rate === null ? '–' : `${rate} %`, xs[6], y, 18, '#ecedf0', 80, 'right');
+    text(ctx, display(p.shots), xs[7], y, 18, '#ecedf0', 90, 'right');
+    text(ctx, `${display(p.tackles)}/${display(p.tackleAttempts)}`, xs[8], y, 18, '#ecedf0', 115, 'right');
   }
   return canvas.toBuffer('image/png');
 }
@@ -167,8 +170,10 @@ async function buildPayload(match, logos) {
   const used = prior.reduce((n, e) => { const j = e.toJSON(); return n + (j.title?.length || 0) + (j.description?.length || 0) + (j.footer?.text?.length || 0) + (j.fields || []).reduce((v, f) => v + f.name.length + f.value.length, 0); }, 0);
   const filenames = { 'ergebnis.png': `ergebnis-${match.id}-v${LAYOUT_VERSION}.png`, 'loco-squad.png': `loco-squad-${match.id}-v${LAYOUT_VERSION}.png`, 'gegner.png': `gegner-${match.id}-v${LAYOUT_VERSION}.png` };
   for (const embed of prior) { const url = embed.data.image?.url; if (url?.startsWith('attachment://')) embed.setImage(`attachment://${filenames[url.slice(13)]}`); }
+  const extra = extras(match);
+  const extraUsed = extra.reduce((n,e) => n + e.data.title.length + e.data.description.length + (e.data.footer?.text.length || 0), 0);
   return {
-    embeds: [...prior, buildAnalysis(match, Math.max(500, 6000 - used))],
+    embeds: [...prior, buildAnalysis(match, Math.max(500, 6000 - used - extraUsed)), ...extra],
     files: [new AttachmentBuilder(score, { name: filenames['ergebnis.png'] }), new AttachmentBuilder(own, { name: filenames['loco-squad.png'] }), new AttachmentBuilder(opponent, { name: filenames['gegner.png'] })],
     allowedMentions: { parse: [] },
   };
