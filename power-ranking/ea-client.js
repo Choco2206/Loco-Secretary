@@ -5,6 +5,7 @@ const REQUEST_TIMEOUT_MS = 25000;
 const MAX_ATTEMPTS = 3;
 let queueTail = Promise.resolve();
 let nextRequestAt = 0;
+let forbiddenUntil = 0;
 
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -21,6 +22,7 @@ function browserHeaders() {
 
 async function queuedFetch(url) {
   const run = async () => {
+    if (Date.now() < forbiddenUntil) throw Object.assign(new Error('EA HTTP 403: Abfragepause'), {status:403});
     const waitMs = Math.max(0, nextRequestAt - Date.now());
     if (waitMs) await sleep(waitMs);
     try {
@@ -30,6 +32,7 @@ async function queuedFetch(url) {
       try {
         const response = await fetch(url, { headers: browserHeaders(), signal: controller.signal });
         if (!response.ok) {
+          if (response.status === 403) { const h=response.headers?.get?.('retry-after'); forbiddenUntil=Date.now()+Math.max(900000,Number(h)*1000||0,Date.parse(h)-Date.now()||0); }
           const error = new Error(`EA Clubs antwortet mit HTTP ${response.status}.`);
           error.status = response.status;
           throw error;
@@ -96,14 +99,46 @@ async function searchClubs(clubName, platform) {
   return [...unique.values()];
 }
 
+// Read-only fallback: only previously imported match reports, never forwards requests to EA.
+async function getConnectMatches(clubId, platform, limit) {
+  const env = typeof process === 'undefined' ? {} : process.env;
+  const token = env.LOCO_EA_CONNECT_READ_TOKEN;
+  if (!token || !env.LOCO_EA_CONNECT_URL) return null;
+  try {
+    const url = new URL('/v1/matches', env.LOCO_EA_CONNECT_URL);
+    if (url.protocol !== 'https:' || url.username || url.password) return null;
+    const id = String(clubId);
+    for (const [k,v] of Object.entries({clubId:id,platform,matchType:'friendlyMatch',limit:String(Math.min(200, Math.max(1, Number(limit)||50)))})) url.searchParams.set(k,v);
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 8000);
+    if (typeof timeout.unref === 'function') timeout.unref();
+    try {
+      const r = await fetch(url, {headers:{accept:'application/json',authorization:'Bearer '+token},signal:controller.signal,redirect:'error'});
+      if (!r.ok) return null;
+      const data = await r.json();
+      if (String(data.clubId)!==id || data.platform!==platform || data.matchType!=='friendlyMatch' || !['authorized-json','licensed-provider'].includes(data.source) || !Array.isArray(data.matches)) return null;
+      // Do not ingest incomplete test transcriptions or records belonging to another club.
+      const matches = data.matches.filter(m => !m.manualImport && typeof m.matchId==='string' && /^\d+$/.test(m.matchId) && Number.isFinite(Number(m.timestamp)) && m.clubs?.[id] && m.players?.[id] && Object.keys(m.clubs).length===2 && Object.keys(m.clubs).every(c=>m.players[c]&&Object.keys(m.players[c]).length>0));
+      return matches.length ? matches : null;
+    } finally { clearTimeout(timeout); }
+  } catch { return null; }
+}
+
 async function getFriendlyMatches(clubId, platform, maxResultCount = 50) {
-  const payload = await fetchJson('clubs/matches', {
+  let payload;
+  try { payload = await fetchJson('clubs/matches', {
     platform,
     clubIds: clubId,
     matchType: 'friendlyMatch',
     maxResultCount,
-  });
-  return Array.isArray(payload) ? payload : (payload?.matches || []);
+  }); } catch (error) {
+    const stored = await getConnectMatches(clubId, platform, maxResultCount);
+    if (!stored) throw error;
+    payload = stored;
+  }
+  if(Array.isArray(payload))return payload;
+  if(Array.isArray(payload?.matches))return payload.matches;
+  throw Error('EA lieferte kein gültiges Spielarray.');
 }
 
 async function getClubMembers(clubId, platform) {
