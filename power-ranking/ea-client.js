@@ -10,11 +10,14 @@ function pythonFetch(url) {
         let result;
         try { result = JSON.parse(stdout); } catch { return reject(new Error('Python EA-Abruf lieferte kein JSON.')); }
         if (result.status === 403) forbiddenUntil = Date.now() + 900000;
-        if (error || result.status || result.error) return reject(Object.assign(new Error(result.error || `EA HTTP ${result.status || 'Fehler'}`), { status: result.status }));
+        if (error || !result.ok) return reject(Object.assign(new Error(result.error || `EA HTTP ${result.status || 'Fehler'}`), { status: result.status }));
+        const endpoint = new URL(url).pathname.split('/api/fc/')[1];
+        console.log(`[ea-python] ${endpoint}: erfolgreich`);
         resolve(result.data);
       });
     child.stdin.on('error', () => {});
-    child.stdin.end(JSON.stringify({ url: String(url), headers: browserHeaders() }));
+    const target = new URL(url);
+    child.stdin.end(JSON.stringify({ endpoint: target.pathname.split('/api/fc/')[1], params: Object.fromEntries(target.searchParams) }));
   });
 }
 
@@ -26,15 +29,6 @@ let forbiddenUntil = 0;
 
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-function browserHeaders() {
-  return {
-    accept: 'application/json, text/plain, */*',
-    'accept-language': 'de-DE,de;q=0.9,en;q=0.8',
-    referer: 'https://proclubs.ea.com/',
-    'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/140 Safari/537.36',
-  };
 }
 
 async function queuedFetch(url) {
@@ -133,7 +127,7 @@ async function getFriendlyMatches(clubId, platform, maxResultCount = 50) {
     platform,
     clubIds: clubId,
     matchType: 'friendlyMatch',
-    maxResultCount,
+    maxResultCount: Math.min(10, Math.max(1, Number(maxResultCount) || 10)),
   }); } catch (error) {
     const stored = await getConnectMatches(clubId, platform, maxResultCount);
     if (!stored) throw error;
