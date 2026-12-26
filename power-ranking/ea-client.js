@@ -1,7 +1,24 @@
 'use strict';
 
+const { execFile } = require('node:child_process');
+const path = require('node:path');
+
+function pythonFetch(url) {
+  return new Promise((resolve, reject) => {
+    const child = execFile('python3', [path.join(__dirname, 'ea-fetch.py')],
+      { timeout: 30000, maxBuffer: 20 * 1024 * 1024 }, (error, stdout) => {
+        let result;
+        try { result = JSON.parse(stdout); } catch { return reject(new Error('Python EA-Abruf lieferte kein JSON.')); }
+        if (result.status === 403) forbiddenUntil = Date.now() + 900000;
+        if (error || result.status || result.error) return reject(Object.assign(new Error(result.error || `EA HTTP ${result.status || 'Fehler'}`), { status: result.status }));
+        resolve(result.data);
+      });
+    child.stdin.on('error', () => {});
+    child.stdin.end(JSON.stringify({ url: String(url), headers: browserHeaders() }));
+  });
+}
+
 const EA_BASE_URL = 'https://proclubs.ea.com/api/fc';
-const REQUEST_TIMEOUT_MS = 25000;
 const MAX_ATTEMPTS = 3;
 let queueTail = Promise.resolve();
 let nextRequestAt = 0;
@@ -26,21 +43,7 @@ async function queuedFetch(url) {
     const waitMs = Math.max(0, nextRequestAt - Date.now());
     if (waitMs) await sleep(waitMs);
     try {
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
-      if (typeof timeout.unref === 'function') timeout.unref();
-      try {
-        const response = await fetch(url, { headers: browserHeaders(), signal: controller.signal });
-        if (!response.ok) {
-          if (response.status === 403) { const h=response.headers?.get?.('retry-after'); forbiddenUntil=Date.now()+Math.max(900000,Number(h)*1000||0,Date.parse(h)-Date.now()||0); }
-          const error = new Error(`EA Clubs antwortet mit HTTP ${response.status}.`);
-          error.status = response.status;
-          throw error;
-        }
-        return response.json();
-      } finally {
-        clearTimeout(timeout);
-      }
+      return await pythonFetch(url);
     } finally {
       nextRequestAt = Date.now() + 750;
     }

@@ -31,7 +31,8 @@ function ingest(data, raw, now = new Date(), club, firstWeek = FIRST_WEEK) {
     if (!m || new Date(m.timestamp).getTime() < boundary(firstWeek) || new Date(m.timestamp) > now) continue;
     data.matches[m.id] = { id: m.id, timestamp: m.timestamp, ownGoals: m.own.goals, opponentGoals: m.opponent.goals,
       opponentName: m.opponent.name, minutes: m.minutes, termination: m.termination,
-      regular: !m.termination && m.durationSeconds !== null && m.durationSeconds >= 5400 };
+      scoreSource: m.scoreSource, eaOwnGoals: m.own.eaGoals ?? m.own.goals, eaOpponentGoals: m.opponent.eaGoals ?? m.opponent.goals,
+      regular: (m.scoreSource === 'inferred-late-draw' || !m.termination) && m.durationSeconds !== null && m.durationSeconds >= 5400 };
   }
   data.lastCapturedAt = now.toISOString();
 }

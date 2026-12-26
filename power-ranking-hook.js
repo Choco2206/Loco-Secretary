@@ -160,8 +160,9 @@ function parseMatch(match, configuredClub, sessionStartedAt) {
     String(key) !== String(rawClubId)
       && String(club?.clubId ?? club?.club_id ?? club?.details?.clubId ?? key) !== String(configuredClub.clubId));
   const [, opponentClub = {}] = opponentEntry || [];
-  const ownGoals = clubGoals(ownClub);
-  const opponentGoals = clubGoals(opponentClub);
+  const friendly = require('./friendly-matches/model').parseMatch(match, { clubId: String(configuredClub.clubId) });
+  const ownGoals = friendly?.own.goals ?? clubGoals(ownClub);
+  const opponentGoals = friendly?.opponent.goals ?? clubGoals(opponentClub);
   const players = match?.players?.[rawClubId]
     || match?.players?.[configuredClub.clubId]
     || {};

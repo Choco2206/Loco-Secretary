@@ -191,7 +191,7 @@ function createService(client, options = {}) {
         for (const row of raw) { const m = parse(row); if (m) data.matchCache[m.id] = { raw: row }; }
         for (const [id, entry] of Object.entries(data.matchCache)) if (now.getTime() - Date.parse(parse(entry.raw)?.timestamp) > 30*86400000) delete data.matchCache[id];
         deps.save(data);
-        await deps.onMatches(raw, now);
+        await deps.onMatches(Object.values(data.matchCache).map(entry => entry.raw), now);
         const matches = !isActive(now) && !closing ? [] : candidates(Object.values(data.matchCache).map(entry => entry.raw), now, data.posted, club);
         const latest = deps.previewRequest?.latest ? raw.map(parse).filter(Boolean)
           .filter(m => Date.parse(m.timestamp) <= now.getTime()).sort((a,b) => b.timestamp.localeCompare(a.timestamp))[0] : null;

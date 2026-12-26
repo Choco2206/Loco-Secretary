@@ -7,7 +7,7 @@ const { buildAnalysis } = require('./analysis');
 GlobalFonts.registerFromPath(path.join(__dirname, '..', 'assets', 'award-bold.ttf'), 'Friendly');
 const CREST_BASE = 'https://eafc24.content.easports.com/fifa/fltOnlineAssets/24B23FDE-7835-41C2-87A2-F453DFDB2E82/2024/fcweb/crests/256x256';
 const logoCache = new Map();
-const LAYOUT_VERSION = 11;
+const LAYOUT_VERSION = 12;
 const { extras } = require("./extras");
 const { positionLabel } = require('./lineup');
 const COLORS = { goalkeeper: ['#502918', '#ff9338'], defender: ['#49330f', '#ffd139'], midfielder: ['#123d2a', '#42e789'], forward: ['#1c315d', '#68a8ff'] };
@@ -51,7 +51,8 @@ function drawLogo(ctx, image, team, x, y) {
   }
 }
 async function renderScore(match, logos) {
-  const { canvas, ctx } = panel(1000, match.termination ? 925 : 880);
+  const hasNote = Boolean(match.termination || match.scoreSource === 'inferred-late-draw');
+  const { canvas, ctx } = panel(1000, hasNote ? 925 : 880);
   const images = logos || await Promise.all([fetchLogo(match.own), fetchLogo(match.opponent)]);
   text(ctx, 'FRIENDLY MATCH', 500, 52, 16, '#9ca7b5', 400, 'center');
   drawLogo(ctx, images[0], match.own, 230, 145);
@@ -62,8 +63,8 @@ async function renderScore(match, logos) {
   text(ctx, match.opponent.name, 770, 237, 24, '#ecedf0', 350, 'center');
   const date = new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(match.timestamp));
   text(ctx, `${date}${match.minutes === null ? '' : ` · Spieldauer ${match.minutes}′`}`, 500, 281, 15, '#9ca7b5', 800, 'center');
-  if (match.termination) text(ctx, terminationText(match, false), 500, 324, 18, '#ffd139', 900, 'center');
-  drawComparison(ctx, match, match.termination ? 375 : 330);
+  if (match.termination || match.scoreSource === 'inferred-late-draw') text(ctx, match.scoreSource === 'inferred-late-draw' ? `Remis aus Spielertoren abgeleitet · EA-Wertung ${match.own.eaGoals}:${match.opponent.eaGoals}` : terminationText(match, false), 500, 324, 18, '#ffd139', 900, 'center');
+  drawComparison(ctx, match, hasNote ? 375 : 330);
   return canvas.toBuffer('image/png');
 }
 function drawComparison(ctx, match, top) {
@@ -128,7 +129,7 @@ function scorers(team) {
 }
 function recordedGoalsText(match) {
   if (match.own.eaGoals !== undefined) {
-    return `Spielstand aus erfassten Toren · EA-Wertung: ${match.own.eaGoals}:${match.opponent.eaGoals}`;
+    return `Remis aus Spielertoren abgeleitet (KI-/Eigentore können fehlen) · EA-Wertung: ${match.own.eaGoals}:${match.opponent.eaGoals}`;
   }
   if (!match.termination) return '';
   const sum = team => team.players.length && team.players.every(p => p.goals !== null && p.goals !== undefined) ? team.players.reduce((n, p) => n + p.goals, 0) : null;

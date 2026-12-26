@@ -81,8 +81,9 @@ function parseMatch(raw, { clubId = CLUB_ID, clubName = 'Loco Squad' } = {}) {
   const recordedGoals = teams.map(team => sum(team.players, 'goals'));
   const [ownGoals, opponentGoals] = teams.map(team => team.goals);
   const isDefaultWin = (ownGoals === 3 && opponentGoals === 0) || (ownGoals === 0 && opponentGoals === 3);
-  const showRecordedDraw = isDefaultWin && durationSeconds >= 90 * 60 && durationSeconds <= 94 * 60
+  const showRecordedDraw = isDefaultWin && durationSeconds >= 90 * 60 && durationSeconds < 95 * 60
     && recordedGoals[0] !== null && recordedGoals[0] === recordedGoals[1];
+  // This is an inferred score: EA can omit AI goals and own goals. Preserve its original award.
   if (showRecordedDraw) {
     for (const [index, team] of teams.entries()) {
       team.eaGoals = team.goals;
@@ -90,6 +91,7 @@ function parseMatch(raw, { clubId = CLUB_ID, clubName = 'Loco Squad' } = {}) {
     }
   }
   return { id, timestamp: date.toISOString(), own: teams[0], opponent: teams[1],
+    scoreSource: showRecordedDraw ? 'inferred-late-draw' : 'ea',
     durationSeconds, termination, minutes: durationSeconds === null ? null : Math.round(durationSeconds / 60) };
 }
 function isPublishableMatch(match) {
