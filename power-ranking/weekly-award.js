@@ -8,6 +8,9 @@ GlobalFonts.registerFromPath(path.join(__dirname, '..', 'assets', 'award-bold.tt
 const TEMPLATE = path.join(__dirname, '..', 'assets', 'loco-der-woche.png');
 const TEXT_VERSION = 2;
 const SQUAD_AWARD = { title: 'Loco der Woche', clubName: 'Loco Squad', roleId: '1426495393742454834' };
+const DEVILS_AWARD = { title: 'Devil der Woche', clubName: 'Loco Devils XI', roleId: '1587445552847523942' };
+const DEVILS_TEMPLATE = path.join(__dirname, '..', 'assets', 'devil-der-woche.png');
+const DEVILS_LAYOUT = { portraitX: 627, portraitY: 516, portraitRadius: 210, nameY: 795, pointsY: 919, statsY: 1055, weekY: 1181 };
 const LOCOLINHO_AWARD = { title: 'Locolinho der Woche', clubName: 'Locolinho', roleId: '1570482104788197409' };
 
 async function drawLocolinhoLayout(ctx) {
@@ -85,9 +88,34 @@ function fitText(ctx, value, x, y, maxWidth, size, color = '#ffffff') {
   ctx.fillText(text, x, y, maxWidth);
 }
 
+let devilsForegroundCache;
+function devilsForeground(background) {
+  if (devilsForegroundCache) return devilsForegroundCache;
+  const frame = createCanvas(background.width, background.height);
+  const context = frame.getContext('2d');
+  context.drawImage(background, 0, 0);
+  const pixels = context.getImageData(0, 0, frame.width, frame.height);
+  const sx = frame.width / 1254, sy = frame.height / 1254;
+  // Keep the horned frame and trident in front of the portrait. Only the dark
+  // circular placeholder becomes transparent; all other template art stays intact.
+  for (let y = Math.floor((DEVILS_LAYOUT.portraitY - 215) * sy); y < (DEVILS_LAYOUT.portraitY + 215) * sy; y++) {
+    for (let x = Math.floor((627 - 215) * sx); x < (627 + 215) * sx; x++) {
+      if ((x/sx-627)**2 + (y/sy-DEVILS_LAYOUT.portraitY)**2 > 215**2) continue;
+      const at = (y * frame.width + x) * 4;
+      const value = Math.max(pixels.data[at], pixels.data[at+1], pixels.data[at+2]);
+      if (value < 65) pixels.data[at+3] = 0;
+      else if (value < 90) pixels.data[at+3] = Math.round(pixels.data[at+3] * (value-65)/25);
+    }
+  }
+  context.putImageData(pixels, 0, 0);
+  devilsForegroundCache = frame;
+  return frame;
+}
+
 async function renderAward(row, key, displayName, avatarUrl, branding = SQUAD_AWARD) {
   const isLocolinho = branding === LOCOLINHO_AWARD;
-  const background = isLocolinho ? null : await loadImage(TEMPLATE);
+  const isDevils = branding === DEVILS_AWARD;
+  const background = isLocolinho ? null : await loadImage(isDevils ? DEVILS_TEMPLATE : TEMPLATE);
   const canvas = createCanvas(background?.width ?? 1254, background?.height ?? 1254);
   const ctx = canvas.getContext('2d');
   if (background) ctx.drawImage(background, 0, 0);
@@ -95,10 +123,10 @@ async function renderAward(row, key, displayName, avatarUrl, branding = SQUAD_AW
   // Coordinates refer to the approved square template's 1254px design grid.
   ctx.scale(canvas.width / 1254, canvas.height / 1254);
   ctx.save();
-  const portraitY = isLocolinho ? 503 : 554;
-  const portraitRadius = isLocolinho ? 199 : 205;
+  const portraitY = isDevils ? DEVILS_LAYOUT.portraitY : isLocolinho ? 503 : 554;
+  const portraitRadius = isDevils ? DEVILS_LAYOUT.portraitRadius : isLocolinho ? 199 : 205;
   const portraitSize = portraitRadius * 2;
-  if (!isLocolinho) {
+  if (!isLocolinho && !isDevils) {
     // The Squad template crops the lower edge of the portrait above the nameplate.
     ctx.beginPath();
     ctx.rect(400, 340, 454, 365);
@@ -127,29 +155,37 @@ async function renderAward(row, key, displayName, avatarUrl, branding = SQUAD_AW
     fitText(ctx, initials, 627, portraitY, 300, 110);
   }
   ctx.restore();
-  fitText(ctx, displayName || row.playerName, 627, 771, 720, 45);
-  fitText(ctx, number(row.points), 627, 909, 540, 46, '#ffd56a');
-  fitText(ctx, number(row.matches), 274, 1036, 265, 37);
-  fitText(ctx, number(row.averageRating), 628, 1036, 265, 37);
-  fitText(ctx, number(row.manOfTheMatch), 979, 1036, 265, 37);
+  if (isDevils) ctx.drawImage(devilsForeground(background), 0, 0, 1254, 1254);
+  fitText(ctx, displayName || row.playerName, 627, isDevils ? DEVILS_LAYOUT.nameY : 771, isDevils ? 750 : 720, 45);
+  fitText(ctx, number(row.points), 627, isDevils ? DEVILS_LAYOUT.pointsY : 909, 540, 46, '#ffd56a');
+  fitText(ctx, number(row.matches), 274, isDevils ? DEVILS_LAYOUT.statsY : 1036, 265, 37);
+  fitText(ctx, number(row.averageRating), 628, isDevils ? DEVILS_LAYOUT.statsY : 1036, 265, 37);
+  fitText(ctx, number(row.manOfTheMatch), 979, isDevils ? DEVILS_LAYOUT.statsY : 1036, 265, 37);
   const week = weekDetails(key);
-  fitText(ctx, `${week.label} · ${week.range}`, 627, 1162, 905, 31);
+  fitText(ctx, `${week.label} · ${week.range}`, 627, isDevils ? DEVILS_LAYOUT.weekY : 1162, 905, isDevils ? 27 : 31);
   return canvas.toBuffer('image/png');
+}
+
+async function verifyDevilsTemplate() {
+  const image = await loadImage(DEVILS_TEMPLATE);
+  if (image.width !== image.height || image.width < 1024) throw new Error('Devils award template has invalid dimensions');
+  return { width: image.width, height: image.height };
 }
 
 function awardMarker(key, branding = SQUAD_AWARD) { return `${branding.title} · ${key}`; }
 
 function awardPayload(ranking, key, image, branding = SQUAD_AWARD) {
   const week = weekDetails(key);
+  const filename = branding === DEVILS_AWARD ? 'devil-der-woche.png' : 'loco-der-woche.png';
   const embed = new EmbedBuilder()
     .setColor(0xe52525)
     .setTitle(`👑 ${branding.title} · ${week.label}`)
-    .setImage('attachment://loco-der-woche.png')
+    .setImage(`attachment://${filename}`)
     .setFooter({ text: awardMarker(key, branding) });
   return {
     content: `<@&${branding.roleId}> 👑 **${branding.title.toUpperCase()}** · ${week.label}`,
     embeds: [embed],
-    files: [new AttachmentBuilder(image, { name: 'loco-der-woche.png' })],
+    files: [new AttachmentBuilder(image, { name: filename })],
     allowedMentions: { parse: [], roles: [branding.roleId] },
   };
 }
@@ -245,4 +281,4 @@ async function publishAward({ target, guild, botId, key, archive, savePublicatio
   savePublication({ publicationStatus: 'posted', messageId: existing.id, textMessageId: textMessage.id, textVersion: TEXT_VERSION, postedAt: new Date().toISOString() });
 }
 
-module.exports = { LOCOLINHO_AWARD, TEXT_VERSION, weekDetails, renderAward, awardPayload, awardTextPayload, publishAward, awardMarker };
+module.exports = { verifyDevilsTemplate, DEVILS_AWARD, DEVILS_LAYOUT, LOCOLINHO_AWARD, TEXT_VERSION, weekDetails, renderAward, awardPayload, awardTextPayload, publishAward, awardMarker };

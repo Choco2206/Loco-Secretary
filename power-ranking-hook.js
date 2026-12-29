@@ -20,7 +20,7 @@ const {
 const { getClubMembers, getFriendlyMatches, searchClubs } = require('./power-ranking/ea-client');
 const squadStore = require('./power-ranking/store');
 const { MAX_POINTS_PER_MATCH, POSITION_LABELS, SCORING, normalizePosition, scorePerformance } = require('./power-ranking/scoring');
-const { publishAward, TEXT_VERSION, LOCOLINHO_AWARD } = require('./power-ranking/weekly-award');
+const { publishAward, TEXT_VERSION, LOCOLINHO_AWARD, DEVILS_AWARD, verifyDevilsTemplate } = require('./power-ranking/weekly-award');
 
 function createRanking({ channels: CHANNELS, roleId, store, clubName, componentPrefix = '', awardBranding, title = 'Loco Power Ranking', vmRoleId }) {
 const adminTitle = `👑 ${title} · Admin`;
@@ -976,6 +976,10 @@ function install() {
         const admin = await channel(client, CHANNELS.admin);
         const guild = admin?.guild;
         if (!guild) throw new Error('Admin-Panel-Kanal nicht erreichbar.');
+        if (awardBranding === DEVILS_AWARD) {
+          const template = await verifyDevilsTemplate();
+          console.log(`[devils-award] VERIFIED ${template.width}x${template.height} template; automatic winner avatar and statistics enabled.`);
+        }
         await refreshPanels(client, guild);
         await syncScheduledSession(client, guild);
         await archiveWeekIfNeeded(client, guild);
@@ -1067,7 +1071,7 @@ module.exports = function installPowerRankingHook() {
     channels: { admin: config.channels.adminRanking, ranking: config.channels.ranking, playerOfWeek: config.channels.award },
     roleId: config.roleId, vmRoleId: config.vmRoleId, store: squadStore.devils,
     clubName: config.name, componentPrefix: 'devils:', title: 'Loco Devils XI Power Ranking',
-    awardBranding: { title: 'Devil der Woche', clubName: config.name, roleId: config.roleId, textOnly: true },
+    awardBranding: DEVILS_AWARD,
   }).install();
 };
 
