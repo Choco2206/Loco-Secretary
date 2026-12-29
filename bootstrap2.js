@@ -1,4 +1,8 @@
-require('./devils-club').provisionOnce().catch(error => console.error('[devils-setup]', error.message)).then(() => {
+require('./devils-club').provisionOnce().catch(async error => {
+  console.error('[devils-setup]', error.message, error.url || '', error.code || '');
+  try { console.log('[devils-ea-search] ' + JSON.stringify(await require('./power-ranking/ea-client').searchClubs('Devils XI TC', 'common-gen5'))); }
+  catch (searchError) { console.warn('[devils-ea-search]', searchError.message); }
+}).then(() => {
 const fs = require('fs');
 const path = require('path');
 const Module = require('module');
