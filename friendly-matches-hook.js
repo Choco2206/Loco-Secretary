@@ -3,9 +3,17 @@ let analyst = { start() {}, capture() {} };
 try { analyst = require('./loco-analyst-export'); } catch (e) { console.warn('[loco-analyst] optionaler Export nicht verfügbar:', e.message); }
 const { Client, Events } = require('discord.js');
 const { enrichMatch } = require('./friendly-matches/extras');
-const { createLineupResolver } = require('./friendly-matches/lineup');
+const { createLineupResolver, checkLineupAccess } = require('./friendly-matches/lineup');
+const { parseMatch } = require('./friendly-matches/model');
 function enrichment(client, clubId) {
   const resolve = createLineupResolver(client, undefined, { clubId });
+  // Read-only startup check also runs outside the evening posting window.
+  void checkLineupAccess(client, clubId).then(async () => {
+    const store = clubId === '492736' ? createStore('friendlyMatchesLocolinho.json') : createStore();
+    const latest = Object.values(store.load().matchCache || {}).map(entry => parseMatch(entry.raw, { clubId }))
+      .filter(Boolean).sort((a, b) => b.timestamp.localeCompare(a.timestamp))[0];
+    if (latest) await resolve(latest);
+  }).catch(error => console.warn(`[friendly-matches] Aufstellungsprüfung Club ${clubId}: ${error.message}`));
   return async match => {
     await enrichMatch(match, 'common-gen5');
     return resolve(match);

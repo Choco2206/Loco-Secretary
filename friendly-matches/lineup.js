@@ -80,12 +80,54 @@ function resolveLineup(match, snapshots, links) {
   const chosen = eligible[0];
   for (const player of match.own.players) {
     delete player.lineupPosition;
+    delete player.lineupPositionSource;
     const pos = chosen?.positions[owner(player)];
     // Contradictory EA position groups indicate a substitution or changed lineup.
-    if (pos && GROUPS[pos] === player.position) player.lineupPosition = pos;
+    if (pos && GROUPS[pos] === player.position) {
+      player.lineupPosition = pos;
+      player.lineupPositionSource = 'ea-link';
+    }
+  }
+  if (chosen) {
+    const planned = Object.entries(chosen.positions);
+    // One remaining player can fill one remaining planned slot only when the
+    // entire EA group is accounted for. Extra/missing players make it ambiguous.
+    for (const group of new Set(Object.values(GROUPS))) {
+      const slots = planned.filter(([, pos]) => GROUPS[pos] === group);
+      const players = match.own.players.filter(player => player.position === group);
+      if (!slots.length || slots.length !== players.length) continue;
+      if (new Set(slots.map(([, pos]) => pos)).size !== slots.length) continue;
+      const assigned = players.filter(player => player.lineupPosition);
+      const occupied = new Set(assigned.map(player => player.lineupPosition));
+      if (occupied.size !== assigned.length) continue;
+      const remaining = players.filter(player => !player.lineupPosition);
+      const open = slots.filter(([, pos]) => !occupied.has(pos));
+      if (remaining.length !== 1 || open.length !== 1) continue;
+      const player = remaining[0];
+      // Do not repair a conflicting/ambiguous existing EA link by elimination.
+      if (owner(player) || byId.has(String(player.id)) || byName.has(normalizeName(player.name))) continue;
+      const [discordId, pos] = open[0];
+      if (links?.[discordId]?.playerId || links?.[discordId]?.playerName) continue;
+      player.lineupPosition = pos;
+      player.lineupPositionSource = 'remaining-slot';
+    }
   }
   match.lineupSource = chosen?.messageId || null;
   return match;
+}
+async function checkLineupAccess(client, clubId) {
+  const channels = CLUB_CHANNELS[String(clubId)];
+  if (!channels) throw Error(`Unbekannter Verein ${clubId}`);
+  for (const id of channels) {
+    const channel = await client.channels.fetch(id);
+    if (!channel?.messages?.fetch || !channel.guild) throw Error(`Aufstellungskanal ${id} nicht lesbar`);
+    const me = await channel.guild.members.fetchMe();
+    if (!channel.permissionsFor(me)?.has(['ViewChannel', 'ReadMessageHistory'])) {
+      throw Error(`Aufstellungskanal ${id}: Kanal anzeigen oder Nachrichtenverlauf fehlt`);
+    }
+    await channel.messages.fetch({ limit: 1 });
+  }
+  console.log(`[friendly-matches] Aufstellungszugriff Club ${clubId}: 2/2 Kanäle lesbar.`);
 }
 function createLineupResolver(client, loadLinks, { clubId = '18360', fetchImage = fetch } = {}) {
   const channels = CLUB_CHANNELS[String(clubId)] || [];
@@ -133,9 +175,10 @@ function createLineupResolver(client, loadLinks, { clubId = '18360', fetchImage 
       }
       resolveLineup(match, cache, loadLinks());
       const count = match.own.players.filter(p => p.lineupPosition).length;
-      const status = `${match.lineupSource || '-'}:${count}`;
+      const inferred = match.own.players.filter(p => p.lineupPositionSource === 'remaining-slot').length;
+      const status = `${match.lineupSource || '-'}:${count}:${inferred}`;
       if (reported.get(match.id) !== status) {
-        console.log(`[friendly-matches] Positionen Club ${clubId} Match ${match.id}: ${count}/${match.own.players.length} aus finaler Aufstellung ${match.lineupSource || 'nicht verfügbar'}.`);
+        console.log(`[friendly-matches] Positionen Club ${clubId} Match ${match.id}: ${count}/${match.own.players.length} aus finaler Aufstellung ${match.lineupSource || 'nicht verfügbar'}; davon ${inferred} per Restposition.`);
         reported.set(match.id, status);
         if (reported.size > 500) reported.delete(reported.keys().next().value);
       }
@@ -146,4 +189,4 @@ function createLineupResolver(client, loadLinks, { clubId = '18360', fetchImage 
     }
   };
 }
-module.exports = { CLUB_CHANNELS, positionLabel, parseSnapshot, parseDocument, eveningKey, resolveLineup, createLineupResolver };
+module.exports = { CLUB_CHANNELS, checkLineupAccess, positionLabel, parseSnapshot, parseDocument, eveningKey, resolveLineup, createLineupResolver };
