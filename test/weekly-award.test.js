@@ -143,3 +143,18 @@ test('Archivierter Wochenbeitrag wird einmal bearbeitet ohne neuen Post oder Pin
   await publishAward(args);
   assert.equal(edits, 1);
 });
+
+test('Devils award publishes once without borrowing another club graphic', async () => {
+  const { publishAward, TEXT_VERSION } = require('../power-ranking/weekly-award');
+  const rows = new Map(); let sent = 0;
+  const archive = { publicationStatus: 'pending', ranking: [{ discordId: '1', playerName: 'Devil', points: 10, matches: 1 }] };
+  const target = { messages: { fetch: async () => rows }, send: async payload => {
+    const message = { id: String(++sent), author: { id: 'bot' }, ...payload }; rows.set(message.id,message); return message;
+  } };
+  const args = { target, botId: 'bot', key: '2026-W53', archive, branding: { title: 'Devil der Woche', clubName: 'Loco Devils XI', roleId: 'role', textOnly: true },
+    savePublication: update => Object.assign(archive, update), render: () => { throw Error('Must not render another club graphic'); } };
+  await publishAward(args); await publishAward(args);
+  assert.equal(sent,1); assert.equal(archive.publicationStatus,'posted'); assert.equal(archive.textVersion,TEXT_VERSION);
+  assert.ok(rows.get('1').content.includes('Loco Devils XI'));
+  assert.equal(rows.get('1').files,undefined);
+});
