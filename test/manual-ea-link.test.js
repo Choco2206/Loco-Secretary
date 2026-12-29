@@ -29,7 +29,7 @@ test('assignment replaces selected account only, records admin and blocks accoun
 test('permission checks protect button, user select and modal without reading or writing data', async () => {
   for (const [id, kind] of [['pr_admin_link', 'button'], ['pr_admin_link_user', 'select'], ['pr_admin_player_select', 'string']]) {
     let reply;
-    await handleInteraction({ customId: id, user: { id: 'unprivileged' }, memberPermissions: { has: () => false },
+    await handleInteraction({ customId: id, guild: {}, user: { id: 'unprivileged' }, memberPermissions: { has: () => false },
       isButton: () => kind === 'button', isUserSelectMenu: () => kind === 'select', isModalSubmit: () => false, isStringSelectMenu: () => kind === 'string',
       reply: async p => { reply = p; } }, {});
     assert.match(reply.content, /Teamleitung/);

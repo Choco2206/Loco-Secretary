@@ -2,6 +2,7 @@
 const { MIN_MATCH_SECONDS, isPublishableMatch, isActive, localParts, POLL_MS, candidates, parseMatch, CLUB_ID, CHANNEL_ID, PLATFORM } = require('./model');
 const { getFriendlyMatches } = require('../power-ranking/ea-client');
 const store = require('./store');
+const { createLineupResolver } = require('./lineup');
 const { buildPayload, LAYOUT_VERSION } = require('./renderer');
 const repairMatches = require('./repair-matches.json');
 const IMAGE_REPAIR_VERSION = 2;
@@ -151,8 +152,7 @@ function createService(client, options = {}) {
   const { clubId = CLUB_ID, channelId = CHANNEL_ID, platform = PLATFORM } = club;
   const parse = raw => parseMatch(raw, club);
   const deps = {
-    // EA positions only; do not read Discord lineup channels.
-    enrichMatch: async match => match,
+    enrichMatch: createLineupResolver(client, undefined, { clubId }),
     repairMatches,
     load: store.load, save: store.save, fetchMatches: getFriendlyMatches, buildPayload, previewRequest, onMatches: () => {},
     getChannel: () => client.channels.fetch(channelId),

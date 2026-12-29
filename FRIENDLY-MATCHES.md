@@ -95,3 +95,10 @@ Die Analyse enthält fünf Teamabschnitte (Aufbau, Chancenverwertung, Defensive,
 Späte 3:0-/0:3-Wertungen: Bei maximaler Spielerzeit von 90:00 bis vor 95:00 und vollständigen, gleichen Spielertorsummen wird ein Remis abgeleitet (auch 0:0). Der genaue Sekundenwert entscheidet. Original-EA-Wertung bleibt als eaGoals erhalten und wird angezeigt. KI-Tore und Eigentore können fehlen; dies ist eine Heuristik, kein bestätigter Spielstand. Frühere Abbrüche, ungleiche oder fehlende Tore und Verlängerung werden nicht umgewertet. Beide Clubs verwenden dieselbe Logik; Wochenbilanz zählt solche Remis als regulär. Vorhandene Rohdaten im 30-Tage-Cache werden erneut ausgewertet; Matchgrafiken erhalten Layout 12. Bereits veröffentlichte Wochenberichte werden nicht erneut versendet.
 
 EA-Abruf läuft über Python 3 (urllib, Browser-Header) mit unverändertem Roh-JSON, Timeout und begrenzter Ausgabe. Der Bot bleibt JavaScript. Dockerfile installiert beide Laufzeiten. Der bestehende Connect-Cache bleibt Fehler-Fallback.
+
+
+## Genaue Positionen für beide Vereine (Layout 13)
+
+Die aktive Veröffentlichungsroutine ergänzt jetzt nach dem Größenabruf die geplante Position aus der finalen Aufstellung. Loco Squad und Locolinho verwenden getrennte Liga-/Cup-Kanäle und getrennte Power-Ranking-Verknüpfungen. Die EA-Spieler-ID hat Vorrang; fehlt sie, ist ein eindeutiger normalisierter EA-Name möglich. Mehrdeutige Zuordnungen und Widersprüche zur EA-Positionsgruppe behalten die EA-Gruppe. Spieler ohne Zuordnung und sämtliche Gegnerwerte bleiben vollständig erhalten. Die genaue Position beschreibt die Aufstellung, nicht erkannte Positionswechsel im laufenden Spiel.
+
+Bei mehreren Aufstellungen am selben Abend wird die zeitlich nächste Startzeit gewählt (höchstens 60 Minuten Vorlauf für Vorbereitungsspiele), bei gleicher Startzeit die zuletzt vor dem Match veröffentlichte Version. Ein nicht lesbarer Kanal blockiert die anderen Kanäle nicht. Verfügbare bestehende Statistikposts werden über die normale Layout-Nachpflege aktualisiert. Pro Match wird die Zahl der zugeordneten Positionen ohne Spielernamen protokolliert.

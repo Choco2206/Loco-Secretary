@@ -1,8 +1,11 @@
 'use strict';
 const { localParts, POSITIONS, sessionKey, isActive } = require('./model');
 const { decodeSnapshot } = require('./png-lineup');
-const CHANNELS = ['1544644644179152956', '1544644649354797087'];
-const GROUPS = { TW: 'goalkeeper', LIV: 'defender', ZIV: 'defender', RIV: 'defender', LZDM: 'midfielder', RZDM: 'midfielder', ZOM: 'midfielder', LM: 'midfielder', RM: 'midfielder', LS: 'forward', RS: 'forward' };
+const CLUB_CHANNELS = {
+  '18360': ['1544644644179152956', '1544644649354797087'],
+  '492736': ['1570488584996135084', '1570825876088684606'],
+};
+const GROUPS = { TW: 'goalkeeper', LIV: 'defender', ZIV: 'defender', RIV: 'defender', LZDM: 'midfielder', RZDM: 'midfielder', ZOM: 'midfielder', LM: 'midfielder', RM: 'midfielder', LZM: 'midfielder', RZM: 'midfielder', ZM: 'midfielder', ZDM: 'midfielder', LV: 'defender', RV: 'defender', IV: 'defender', ST: 'forward', LF: 'forward', RF: 'forward', LS: 'forward', RS: 'forward' };
 function positionLabel(player) { return player.lineupPosition || POSITIONS[player.position] || '?'; }
 function parseSnapshot(message) {
   if (!message.author?.bot) return null;
@@ -48,36 +51,58 @@ function eveningKey(snapshot) {
 }
 function resolveLineup(match, snapshots, links) {
   const evening = sessionKey(new Date(match.timestamp));
-  const byId = new Map();
+  const byId = new Map(); const byName = new Map();
+  const normalizeName = value => String(value || '').normalize('NFKC').trim().toLocaleLowerCase('de-DE');
+  const add = (map, key, discordId) => { if (key) map.set(key, map.has(key) ? null : discordId); };
   for (const [discordId, link] of Object.entries(links || {})) {
-    if (!link.playerId) continue;
-    const key = String(link.playerId);
-    byId.set(key, byId.has(key) ? null : discordId);
+    add(byId, link.playerId ? String(link.playerId) : '', discordId);
+    add(byName, normalizeName(link.playerName), discordId);
   }
+  const nameCounts = new Map();
+  for (const player of match.own.players) {
+    const name = normalizeName(player.name);
+    nameCounts.set(name, (nameCounts.get(name) || 0) + 1);
+  }
+  const owner = player => {
+    // Duplicate IDs are ambiguous; never bypass them through a name match.
+    if (byId.has(String(player.id))) return byId.get(String(player.id));
+    const name = normalizeName(player.name);
+    return nameCounts.get(name) === 1 ? byName.get(name) : null;
+  };
+  const parts = localParts(new Date(match.timestamp));
+  const clock = +parts.hour * 60 + +parts.minute;
+  const eveningMinute = minute => minute < 4 * 60 ? minute + 24 * 60 : minute;
   const eligible = snapshots.filter(s => {
-    return isActive(new Date(match.timestamp)) && s.published <= Date.parse(match.timestamp) && eveningKey(s) === evening;
-  }).map(s => ({ ...s, overlap: match.own.players.filter(p => s.positions[byId.get(p.id)]).length }))
-    .filter(s => s.overlap >= 1).sort((a, b) => b.published - a.published);
+    return isActive(new Date(match.timestamp)) && s.published <= Date.parse(match.timestamp) && eveningKey(s) === evening
+      && eveningMinute(s.start) <= eveningMinute(clock) + 60;
+  }).map(s => ({ ...s, overlap: match.own.players.filter(p => s.positions[owner(p)]).length }))
+    .filter(s => s.overlap >= 1).sort((a, b) => Math.abs(eveningMinute(clock) - eveningMinute(a.start)) - Math.abs(eveningMinute(clock) - eveningMinute(b.start)) || b.published - a.published);
   const chosen = eligible[0];
   for (const player of match.own.players) {
     delete player.lineupPosition;
-    const pos = chosen?.positions[byId.get(player.id)];
+    const pos = chosen?.positions[owner(player)];
     // Contradictory EA position groups indicate a substitution or changed lineup.
     if (pos && GROUPS[pos] === player.position) player.lineupPosition = pos;
   }
   match.lineupSource = chosen?.messageId || null;
   return match;
 }
-function createLineupResolver(client, loadLinks = () => require('../power-ranking/store').load().links) {
+function createLineupResolver(client, loadLinks, { clubId = '18360', fetchImage = fetch } = {}) {
+  const channels = CLUB_CHANNELS[String(clubId)] || [];
+  loadLinks ||= () => {
+    const stores = require('../power-ranking/store');
+    return (String(clubId) === '492736' ? stores.locolinho : stores).load().links;
+  };
   let cache = []; let at = 0; let cachedEvening = null;
   const images = new Map();
+  const reported = new Map();
   return async match => {
     const evening=sessionKey(new Date(match.timestamp));
     try {
       if (cachedEvening !== evening || Date.now() - at > 10*60000) {
-        cache=[];at=Date.now();cachedEvening=evening;
         const rows = [];
-        for (const id of CHANNELS) {
+        for (const id of channels) {
+          try {
           const channel = await client.channels.fetch(id);
           if (!channel?.messages?.fetch) throw new Error(`Aufstellungskanal ${id} nicht lesbar`);
           const messages=await channel.messages.fetch({limit:100});
@@ -87,25 +112,38 @@ function createLineupResolver(client, loadLinks = () => require('../power-rankin
             const files=[...(message.attachments?.values()||[])];
             const file=files.find(a=>/^lineup-.*-final\.png$/.test(a.name||''));if(!file)continue;
             const stamps=[message.createdTimestamp,message.editedTimestamp];
-            if(!stamps.some(stamp=>Number.isFinite(stamp)&&stamp<=Date.parse(match.timestamp)&&Date.parse(match.timestamp)-stamp<=36*3600000))continue;
+            if(!stamps.some(stamp=>Number.isFinite(stamp)&&Math.abs(Date.parse(match.timestamp)-stamp)<=36*3600000))continue;
+            try {
             let meta=images.get(file.url);
             if(meta===undefined){
-              const response=await fetch(file.url,{signal:AbortSignal.timeout(15000)});
+              const response=await fetchImage(file.url,{signal:AbortSignal.timeout(15000)});
               if(!response.ok)continue;
               if(Number(response.headers.get('content-length'))>12*1024*1024)continue;
               meta=decodeSnapshot(Buffer.from(await response.arrayBuffer()));images.set(file.url,meta);
               if(images.size>100)images.delete(images.keys().next().value);
             }
             const row=parseDocument(meta,message.id);if(row)rows.push(row);
+            } catch (error) { console.warn(`[friendly-matches] Aufstellungsbild ${message.id}: ${error.message}`); }
+          }
+          } catch (error) {
+            console.warn(`[friendly-matches] Aufstellungskanal ${id}: ${error.message}`);
           }
         }
-        cache=rows;
+        cache=rows;at=Date.now();cachedEvening=evening;
       }
-      return resolveLineup(match, cache, loadLinks());
+      resolveLineup(match, cache, loadLinks());
+      const count = match.own.players.filter(p => p.lineupPosition).length;
+      const status = `${match.lineupSource || '-'}:${count}`;
+      if (reported.get(match.id) !== status) {
+        console.log(`[friendly-matches] Positionen Club ${clubId} Match ${match.id}: ${count}/${match.own.players.length} aus finaler Aufstellung ${match.lineupSource || 'nicht verfügbar'}.`);
+        reported.set(match.id, status);
+        if (reported.size > 500) reported.delete(reported.keys().next().value);
+      }
+      return match;
     } catch (error) {
       console.error('[friendly-matches] Positionsabgleich nicht verfügbar:', error.message);
       return match;
     }
   };
 }
-module.exports = { positionLabel, parseSnapshot, parseDocument, eveningKey, resolveLineup, createLineupResolver };
+module.exports = { CLUB_CHANNELS, positionLabel, parseSnapshot, parseDocument, eveningKey, resolveLineup, createLineupResolver };

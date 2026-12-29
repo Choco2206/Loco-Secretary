@@ -3,7 +3,14 @@ let analyst = { start() {}, capture() {} };
 try { analyst = require('./loco-analyst-export'); } catch (e) { console.warn('[loco-analyst] optionaler Export nicht verfügbar:', e.message); }
 const { Client, Events } = require('discord.js');
 const { enrichMatch } = require('./friendly-matches/extras');
-const upgrade = { upgradeUntil: '2026-12-14T00:00:00Z', enrichMatch: match => enrichMatch(match, 'common-gen5') };
+const { createLineupResolver } = require('./friendly-matches/lineup');
+function enrichment(client, clubId) {
+  const resolve = createLineupResolver(client, undefined, { clubId });
+  return async match => {
+    await enrichMatch(match, 'common-gen5');
+    return resolve(match);
+  };
+}
 const { createService } = require('./friendly-matches/service');
 const { createStore } = require('./friendly-matches/store');
 const { club: LOCOLINHO, store: locolinhoReports } = require('./weekly-report/locolinho');
@@ -51,10 +58,10 @@ module.exports = function installFriendlyMatchesHook() {
       try { startConnectSync(); } catch (e) { console.warn('[ea-connect-sync] Start: '+e.message); }
       try { analyst.start(); } catch (e) { console.warn('[loco-analyst] Start fehlgeschlagen:', e.message); }
       const services = [
-        ['Loco Squad', createService(client, { ...upgrade, onMatches: (raw, now) => { require('./weekly-report/store').recordMatches(raw, now); analyst.capture(raw); } })],
+        ['Loco Squad', createService(client, { enrichMatch: enrichment(client, '18360'), onMatches: (raw, now) => { require('./weekly-report/store').recordMatches(raw, now); analyst.capture(raw); } })],
         [LOCOLINHO.clubName, createService(client, {
           ...createStore('friendlyMatchesLocolinho.json'),
-          ...upgrade,
+          enrichMatch: enrichment(client, LOCOLINHO.clubId),
           club: LOCOLINHO,
           onMatches: (raw, now) => { locolinhoReports.recordMatches(raw, now); analyst.capture(raw, LOCOLINHO); },
           repairMatches: [],
