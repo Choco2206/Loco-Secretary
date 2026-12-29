@@ -185,8 +185,7 @@ function createService(client, options = {}) {
       const closing = Number(p.hour) === 4 && Number(p.minute) === 0;
       const upgrade = deps.upgradeUntil && now.getTime() < Date.parse(deps.upgradeUntil);
       const latestPreview = deps.previewRequest?.latest && !previewDone && now.getTime() < new Date(deps.previewRequest.expiresAt).getTime();
-      const positionRefreshOnly = !isActive(now) && !closing && !latestPreview && !upgrade;
-      if (running || (positionRefreshOnly && !deps.enrichMatch.resolveLineup)) return;
+      if ((!isActive(now) && !closing && !latestPreview && !upgrade) || running) return;
       const slot = Math.floor(now.getTime() / POLL_MS);
       if (slot === lastSlot) return;
       lastSlot = slot;
@@ -194,14 +193,6 @@ function createService(client, options = {}) {
       try {
         const data = deps.load();
         data.matchCache ||= {};
-        if (positionRefreshOnly) {
-          const channel = await deps.getChannel();
-          if (!channel?.messages?.fetch) throw Error(`Statistikkanal ${channelId} nicht lesbar.`);
-          return await backfillAnalysis(channel, client.user.id, [], data, deps.save, {
-            buildPayload: deps.buildPayload, enrichMatch: deps.enrichMatch,
-            resolveLineup: deps.enrichMatch.resolveLineup, club, now, positionRefreshOnly: true,
-          });
-        }
         for (const raw of deps.repairMatches || []) { const m = parse(raw); if (m && !data.matchCache[m.id] && now.getTime() - Date.parse(m.timestamp) < 30*86400000) data.matchCache[m.id] = { raw }; }
         const previewKey = deps.previewRequest?.key;
         if (latestPreview && previewKey && data.previewRequests?.[previewKey]) {

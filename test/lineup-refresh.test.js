@@ -40,15 +40,16 @@ test('a temporary missing lineup does not erase existing positions and failed ed
   h.channel.messages.fetch = fetchMessage;
   assert.equal(await backfillAnalysis(h.channel, 'bot', [], h.data, () => {}, h.options), 1);
 });
-test('outside posting hours, maintenance refreshes cached posts without fetching EA or sending new messages', async () => {
+test('outside posting hours, linked-position refresh does not read channels, fetch EA or edit posts', async () => {
   const h = harness();
-  const now = new Date('2026-12-29T04:50:00Z');
-  const raw = structuredClone(fixture); raw.timestamp = Date.parse('2026-12-28T22:00:00Z') / 1000;
-  h.data.matchCache[fixture.matchId].raw = raw;
-  const enrich = Object.assign(async m => h.options.resolveLineup(m), { resolveLineup: h.options.resolveLineup });
-  const service = createService({ user: { id: 'bot' } }, { enrichMatch: enrich, load: () => h.data, save: () => {},
-    getChannel: async () => h.channel, fetchMatches: async () => { throw Error('EA fetch must not run'); },
-    buildPayload: h.options.buildPayload, repairMatches: [], previewRequest: null });
-  assert.equal(await service.tick(now), 1); assert.equal(h.edits, 1);
-  assert.equal(await service.tick(new Date(now.getTime() + 60000)), undefined);
+  const enrich = Object.assign(async () => { throw Error('Must not enrich outside the window'); }, {
+    resolveLineup: async () => { throw Error('Must not resolve outside the window'); },
+  });
+  const service = createService({ user: { id: 'bot' } }, { enrichMatch: enrich, load: () => { throw Error('Must not read the store'); },
+    getChannel: async () => { throw Error('Must not read Discord'); },
+    fetchMatches: async () => { throw Error('Must not fetch EA'); }, repairMatches: [], previewRequest: null });
+  for (const timestamp of ['2026-12-29T04:50:00Z', '2026-12-29T10:00:00Z', '2026-12-29T18:59:00Z']) {
+    assert.equal(await service.tick(new Date(timestamp)), undefined);
+  }
+  assert.equal(h.edits, 0);
 });
