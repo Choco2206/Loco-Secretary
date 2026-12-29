@@ -52,8 +52,8 @@ test('extra or missing EA players and duplicate planned slots prevent eliminatio
     assert.equal(s.match.own.players.find(p => p.id === 'ea-4').lineupPosition, undefined);
   }
 });
-test('conflicting or ambiguous existing links never become helper assignments', () => {
-  for (const kind of ['different-slot', 'duplicate-id', 'duplicate-name', 'linked-slot']) {
+test('ambiguous existing identities never become helper assignments', () => {
+  for (const kind of ['duplicate-id', 'duplicate-name']) {
     const s = scenario();
     if (kind === 'different-slot') s.links['999'] = { playerId: 'ea-4' };
     if (kind === 'duplicate-id') { s.links['998'] = { playerId: 'ea-4' }; s.links['999'] = { playerId: 'ea-4' }; }
@@ -86,4 +86,34 @@ test('startup access check confirms both real permission flags and message histo
   assert.deepEqual(calls, Object.values(CLUB_CHANNELS).flat());
   const denied = { channels: { fetch: async () => ({ guild: { members: { fetchMe: async () => ({}) } }, permissionsFor: () => ({ has: () => false }), messages: { fetch: async () => { throw Error('must not fetch'); } } }) } };
   await assert.rejects(checkLineupAccess(denied, '18360'), /Nachrichtenverlauf fehlt/);
+});
+
+
+test('a linked player outside the final Discord lineup and an absent linked starter can fill a unique remaining slot', () => {
+  for (const kind of ['different-slot', 'linked-slot']) {
+    const s = scenario();
+    if (kind === 'different-slot') s.links['999'] = { playerId: 'ea-4', playerName: 'Player-4' };
+    if (kind === 'linked-slot') s.links['104'] = { playerId: 'absent-ea-player', playerName: 'Absent starter' };
+    resolveLineup(s.match, [s.snapshot], s.links);
+    assert.equal(s.match.own.players[4].lineupPosition, 'LZDM', kind);
+    assert.equal(s.match.own.players[4].lineupPositionSource, 'remaining-slot');
+  }
+});
+test('screenshot pattern resolves DonFlamingo to ZIV and Jonas to LM even with existing EA links', () => {
+  const s = scenario(['LIV', 'RIV', 'ZIV'], 'defender');
+  s.match.own.players[2].name = 'DonFlamingo23x';
+  s.links['999'] = { playerId: 'ea-2', playerName: 'DonFlamingo23x' };
+  const midfield = [
+    ['300', 'AirLuk21', 'ZOM'], ['301', 'AVR Biene', 'LZDM'], ['302', 'Choco2206', 'RZDM'],
+    ['303', 'M_entr3x', 'RM'], ['304', 'Jonasgaming1302', 'LM'],
+  ];
+  for (const [discordId, name, pos] of midfield) {
+    s.match.own.players.push({ id: `ea-${discordId}`, name, position: 'midfielder' });
+    s.snapshot.positions[discordId] = pos;
+    if (pos !== 'LM') s.links[discordId] = { playerId: `ea-${discordId}`, playerName: name };
+  }
+  s.links['1999'] = { playerId: 'ea-304', playerName: 'Jonasgaming1302' };
+  resolveLineup(s.match, [s.snapshot], s.links);
+  assert.equal(s.match.own.players.find(p => p.name === 'DonFlamingo23x').lineupPosition, 'ZIV');
+  assert.equal(s.match.own.players.find(p => p.name === 'Jonasgaming1302').lineupPosition, 'LM');
 });

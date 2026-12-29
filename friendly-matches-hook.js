@@ -14,10 +14,12 @@ function enrichment(client, clubId) {
       .filter(Boolean).sort((a, b) => b.timestamp.localeCompare(a.timestamp))[0];
     if (latest) await resolve(latest);
   }).catch(error => console.warn(`[friendly-matches] Aufstellungsprüfung Club ${clubId}: ${error.message}`));
-  return async match => {
+  const enrich = async match => {
     await enrichMatch(match, 'common-gen5');
     return resolve(match);
   };
+  enrich.resolveLineup = resolve;
+  return enrich;
 }
 const { createService } = require('./friendly-matches/service');
 const { createStore } = require('./friendly-matches/store');

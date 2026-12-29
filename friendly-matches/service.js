@@ -2,7 +2,7 @@
 const { MIN_MATCH_SECONDS, isPublishableMatch, isActive, localParts, POLL_MS, candidates, parseMatch, CLUB_ID, CHANNEL_ID, PLATFORM } = require('./model');
 const { getFriendlyMatches } = require('../power-ranking/ea-client');
 const store = require('./store');
-const { createLineupResolver } = require('./lineup');
+const { createLineupResolver, lineupSignature } = require('./lineup');
 const { buildPayload, LAYOUT_VERSION } = require('./renderer');
 const repairMatches = require('./repair-matches.json');
 const IMAGE_REPAIR_VERSION = 2;
@@ -87,8 +87,19 @@ async function backfillAnalysis(channel, botId, rawMatches, data, save, options 
     if (entry.suppressed) continue;
     const match = available.get(id);
     const short = knownShortDuration(entry, match);
-    if (entry.imagesPresent !== false && entry.imageRepairVersion === IMAGE_REPAIR_VERSION && entry.durationPolicyVersion === 1 && short === null && (entry.layoutVersion || 1) >= LAYOUT_VERSION && entry.analysisPresent && ((entry.analysisVersion || 1) >= ANALYSIS_VERSION || !available.has(id))) continue;
+    const now = options.now || new Date();
+    const age = match ? now.getTime() - Date.parse(match.timestamp) : Infinity;
+    const refreshPositions = options.resolveLineup && match && age >= 0 && age <= 72 * 3600000;
+    if (options.positionRefreshOnly && !refreshPositions) continue;
     try {
+      let positionsChanged = false;
+      if (refreshPositions) {
+        await options.resolveLineup(match);
+        // A temporary missing lineup must not erase already recorded positions.
+        positionsChanged = Boolean(match.lineupSource) && lineupSignature(match) !== entry.lineupSignature;
+      }
+      if (options.positionRefreshOnly && !positionsChanged) continue;
+      if (!positionsChanged && entry.imagesPresent !== false && entry.imageRepairVersion === IMAGE_REPAIR_VERSION && entry.durationPolicyVersion === 1 && short === null && (entry.layoutVersion || 1) >= LAYOUT_VERSION && entry.analysisPresent && ((entry.analysisVersion || 1) >= ANALYSIS_VERSION || !available.has(id))) continue;
       const message = await channel.messages.fetch(entry.messageId);
       if (message.author?.id !== botId || !message.embeds?.some(e => e.footer?.text === `Friendly Match · ${id}`)) throw new Error('Nachricht stimmt nicht mit Bot und Match-ID überein.');
       const shortSeconds = knownShortDuration(entry, match, message);
@@ -103,11 +114,12 @@ async function backfillAnalysis(channel, botId, rawMatches, data, save, options 
       }
       entry.durationPolicyVersion = 1;
       if (match?.durationSeconds > 0) entry.durationSeconds = match.durationSeconds;
-      if (match && (entry.imagesPresent === false || entry.imageRepairVersion !== IMAGE_REPAIR_VERSION || (entry.layoutVersion || 1) < LAYOUT_VERSION || (entry.analysisVersion || 1) < ANALYSIS_VERSION)) {
+      if (match && (positionsChanged || entry.imagesPresent === false || entry.imageRepairVersion !== IMAGE_REPAIR_VERSION || (entry.layoutVersion || 1) < LAYOUT_VERSION || (entry.analysisVersion || 1) < ANALYSIS_VERSION)) {
         if (options.enrichMatch) await options.enrichMatch(match);
         const payload = await (options.buildPayload || buildPayload)(match);
         assertImagePayload(payload);
         await message.edit({ ...payload, attachments: [] });
+        entry.lineupSignature = lineupSignature(match);
         entry.layoutVersion = LAYOUT_VERSION;
         entry.imageRepairVersion = IMAGE_REPAIR_VERSION;
         entry.imagesPresent = true;
@@ -116,6 +128,10 @@ async function backfillAnalysis(channel, botId, rawMatches, data, save, options 
         save(data);
         updated++;
         console.log(`[friendly-matches] Post ${id}: alle drei Grafiken und Loco-Analyse wiederhergestellt.`);
+        if (positionsChanged) {
+          const labels = match.own.players.map(player => `${player.name}=${player.lineupPosition || player.position}`).join(', ');
+          console.log(`[friendly-matches] Positionen aktualisiert Club ${match.own.id} Match ${id}: ${labels}`);
+        }
         continue;
       }
       const before = message.embeds.map(e => typeof e.toJSON === 'function' ? e.toJSON() : e);
@@ -169,7 +185,8 @@ function createService(client, options = {}) {
       const closing = Number(p.hour) === 4 && Number(p.minute) === 0;
       const upgrade = deps.upgradeUntil && now.getTime() < Date.parse(deps.upgradeUntil);
       const latestPreview = deps.previewRequest?.latest && !previewDone && now.getTime() < new Date(deps.previewRequest.expiresAt).getTime();
-      if ((!isActive(now) && !closing && !latestPreview && !upgrade) || running) return;
+      const positionRefreshOnly = !isActive(now) && !closing && !latestPreview && !upgrade;
+      if (running || (positionRefreshOnly && !deps.enrichMatch.resolveLineup)) return;
       const slot = Math.floor(now.getTime() / POLL_MS);
       if (slot === lastSlot) return;
       lastSlot = slot;
@@ -177,6 +194,14 @@ function createService(client, options = {}) {
       try {
         const data = deps.load();
         data.matchCache ||= {};
+        if (positionRefreshOnly) {
+          const channel = await deps.getChannel();
+          if (!channel?.messages?.fetch) throw Error(`Statistikkanal ${channelId} nicht lesbar.`);
+          return await backfillAnalysis(channel, client.user.id, [], data, deps.save, {
+            buildPayload: deps.buildPayload, enrichMatch: deps.enrichMatch,
+            resolveLineup: deps.enrichMatch.resolveLineup, club, now, positionRefreshOnly: true,
+          });
+        }
         for (const raw of deps.repairMatches || []) { const m = parse(raw); if (m && !data.matchCache[m.id] && now.getTime() - Date.parse(m.timestamp) < 30*86400000) data.matchCache[m.id] = { raw }; }
         const previewKey = deps.previewRequest?.key;
         if (latestPreview && previewKey && data.previewRequests?.[previewKey]) {
@@ -231,7 +256,7 @@ function createService(client, options = {}) {
         for (const match of matches) {
           await deps.enrichMatch(match);
           const message = await channel.send(await deps.buildPayload(match));
-          data.posted[match.id] = { messageId: message.id, postedAt: now.toISOString(), matchAt: match.timestamp, durationSeconds: match.durationSeconds, durationPolicyVersion: 1, imageRepairVersion: IMAGE_REPAIR_VERSION, imagesPresent: true, layoutVersion: LAYOUT_VERSION, analysisPresent: true, analysisVersion: ANALYSIS_VERSION };
+          data.posted[match.id] = { messageId: message.id, postedAt: now.toISOString(), matchAt: match.timestamp, lineupSignature: lineupSignature(match), durationSeconds: match.durationSeconds, durationPolicyVersion: 1, imageRepairVersion: IMAGE_REPAIR_VERSION, imagesPresent: true, layoutVersion: LAYOUT_VERSION, analysisPresent: true, analysisVersion: ANALYSIS_VERSION };
           deps.save(data);
           console.log(`[friendly-matches] ${match.id}: ${match.own.name} ${match.own.goals}:${match.opponent.goals} ${match.opponent.name} gepostet.`);
         }
@@ -240,7 +265,7 @@ function createService(client, options = {}) {
           deps.save(data); previewDone = true;
           console.log(`[friendly-matches] Letzter-Friendly-Test abgeschlossen: ${resolvedRequest.matchId}.`);
         }
-        if (client.user?.id) await backfillAnalysis(channel, client.user.id, raw, data, deps.save, { buildPayload: deps.buildPayload, enrichMatch: deps.enrichMatch, club });
+        if (client.user?.id) await backfillAnalysis(channel, client.user.id, raw, data, deps.save, { buildPayload: deps.buildPayload, enrichMatch: deps.enrichMatch, resolveLineup: deps.enrichMatch.resolveLineup, club, now });
         return matches.length;
       } finally { running = false; }
     },

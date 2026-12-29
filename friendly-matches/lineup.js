@@ -104,16 +104,23 @@ function resolveLineup(match, snapshots, links) {
       const open = slots.filter(([, pos]) => !occupied.has(pos));
       if (remaining.length !== 1 || open.length !== 1) continue;
       const player = remaining[0];
-      // Do not repair a conflicting/ambiguous existing EA link by elimination.
-      if (owner(player) || byId.has(String(player.id)) || byName.has(normalizeName(player.name))) continue;
-      const [discordId, pos] = open[0];
-      if (links?.[discordId]?.playerId || links?.[discordId]?.playerName) continue;
+      // Existing links alone do not invalidate a unique remaining slot: the
+      // lineup may contain another Discord account or an absent regular starter.
+      // Keep genuine identity ambiguities and contradictory known groups blocked.
+      if ((byId.has(String(player.id)) && !byId.get(String(player.id)))
+        || (byName.has(normalizeName(player.name)) && !byName.get(normalizeName(player.name)))) continue;
+      const linkedPosition = chosen.positions[owner(player)];
+      if (linkedPosition && GROUPS[linkedPosition] !== group) continue;
+      const [, pos] = open[0];
       player.lineupPosition = pos;
       player.lineupPositionSource = 'remaining-slot';
     }
   }
   match.lineupSource = chosen?.messageId || null;
   return match;
+}
+function lineupSignature(match) {
+  return JSON.stringify(match.own.players.map(player => [String(player.id), player.lineupPosition || '']).sort((a, b) => a[0].localeCompare(b[0])));
 }
 async function checkLineupAccess(client, clubId) {
   const channels = CLUB_CHANNELS[String(clubId)];
@@ -189,4 +196,4 @@ function createLineupResolver(client, loadLinks, { clubId = '18360', fetchImage 
     }
   };
 }
-module.exports = { CLUB_CHANNELS, checkLineupAccess, positionLabel, parseSnapshot, parseDocument, eveningKey, resolveLineup, createLineupResolver };
+module.exports = { CLUB_CHANNELS, lineupSignature, checkLineupAccess, positionLabel, parseSnapshot, parseDocument, eveningKey, resolveLineup, createLineupResolver };
