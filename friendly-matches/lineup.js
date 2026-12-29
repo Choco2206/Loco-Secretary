@@ -6,7 +6,7 @@ const CLUB_CHANNELS = {
   '492736': ['1570488584996135084', '1570825876088684606'],
 };
 const devilsConfig = require('../devils-club').config();
-if (devilsConfig?.clubId) CLUB_CHANNELS[devilsConfig.clubId] = [devilsConfig.channels.lineup];
+if (devilsConfig?.clubId) CLUB_CHANNELS[devilsConfig.clubId] = ['1587452318771585075'];
 const GROUPS = { TW: 'goalkeeper', LIV: 'defender', ZIV: 'defender', RIV: 'defender', LZDM: 'midfielder', RZDM: 'midfielder', ZOM: 'midfielder', LM: 'midfielder', RM: 'midfielder', LZM: 'midfielder', RZM: 'midfielder', ZM: 'midfielder', ZDM: 'midfielder', LV: 'defender', RV: 'defender', IV: 'defender', ST: 'forward', LF: 'forward', RF: 'forward', LS: 'forward', RS: 'forward' };
 function positionLabel(player) { return player.lineupPosition || POSITIONS[player.position] || '?'; }
 function parseSnapshot(message) {
