@@ -65,8 +65,11 @@ async function provisionOnce() {
     const matches = current.filter(c => c.parent_id === CATEGORY && (c.id === state.channels[key] || c.name === channelName));
     if (matches.length > 1) throw Error('Duplicate Devils channel: ' + key);
     const body = { name: channelName, type: kind === 'voice' ? 2 : 0, parent_id: CATEGORY, permission_overwrites: overwrites(kind) };
-    const channel = matches[0] ? await rest.patch(Routes.channel(matches[0].id), { body: { permission_overwrites: body.permission_overwrites } }) : await rest.post(route, { body });
+    // Create with inherited category permissions first. Discord validates permissions
+    // in a guild-level POST differently from an existing channel overwrite PATCH.
+    const channel = matches[0] || await rest.post(route, { body: { name: body.name, type: body.type, parent_id: CATEGORY } });
     state.channels[key] = channel.id; save(state);
+    await rest.patch(Routes.channel(channel.id), { body: { permission_overwrites: body.permission_overwrites } });
   }
   await rest.patch(route, { body: specs.map(([key],position) => ({ id: state.channels[key], position })) });
   const verified = await rest.get(route);

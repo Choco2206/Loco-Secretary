@@ -196,9 +196,9 @@ async function publishAward({ target, guild, botId, key, archive, savePublicatio
     if (!archive.ranking?.length) { savePublication({ publicationStatus: 'empty' }); return; }
     const recent = await target.messages.fetch({ limit: 100 });
     const marker = awardMarker(key, branding);
-    const existing = [...recent.values()].find(m => m.author?.id === botId && m.content?.includes(marker));
+    const existing = [...recent.values()].find(m => m.author?.id === botId && m.embeds?.some(e => e.title === marker));
     const payload = awardTextPayload(archive.ranking, key, branding);
-    payload.content = `${marker}\n\n${payload.content}`;
+    payload.embeds = [{ title: marker, color: 0xb51d26 }];
     const message = existing || await target.send(payload);
     savePublication({ publicationStatus: 'posted', messageId: message.id, textMessageId: message.id, textVersion: TEXT_VERSION });
     return;
