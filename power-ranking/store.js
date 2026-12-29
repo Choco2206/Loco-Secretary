@@ -9,7 +9,7 @@ const DATA_FILE = path.join(__dirname, '..', 'data', filename);
 function defaults() {
   return {
     version: 1,
-    club: { ...club },
+    club: club ? { ...club } : null,
     links: {},
     session: null,
     lastSession: null,
@@ -80,4 +80,6 @@ const locolinho = createStore('powerRankingLocolinho.json', {
   linkedAt: 'initial-config',
 });
 
-module.exports = { ...squad, createStore, locolinho };
+const devilsConfig = require('../devils-club').config();
+const devils = createStore('powerRankingDevils.json', devilsConfig?.clubId ? { clubId: devilsConfig.clubId, name: devilsConfig.name, platform: 'common-gen5', platformLabel: 'PS5 / Xbox Series / PC', linkedAt: 'devils-setup' } : null);
+module.exports = { ...squad, createStore, locolinho, devils };

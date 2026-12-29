@@ -21,6 +21,9 @@ const ROSTERS = [
   },
 ];
 
+const devilsConfig = require('./devils-club').config();
+if (devilsConfig) ROSTERS.push({ channelId: devilsConfig.channels.roster, roleId: devilsConfig.roleId, clubName: devilsConfig.name, roleLabel: 'Loco-Devils-XI-Rolle', banner: null });
+
 const HP_POSITIONS = [
   { key: 'TW', roleId: '1486360144785834114', group: 'goalkeeper' },
   { key: 'AIV', roleId: '1486360230857019443', group: 'defense' },

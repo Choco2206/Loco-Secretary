@@ -22,7 +22,7 @@ const squadStore = require('./power-ranking/store');
 const { MAX_POINTS_PER_MATCH, POSITION_LABELS, SCORING, normalizePosition, scorePerformance } = require('./power-ranking/scoring');
 const { publishAward, TEXT_VERSION, LOCOLINHO_AWARD } = require('./power-ranking/weekly-award');
 
-function createRanking({ channels: CHANNELS, roleId, store, clubName, componentPrefix = '', awardBranding, title = 'Loco Power Ranking' }) {
+function createRanking({ channels: CHANNELS, roleId, store, clubName, componentPrefix = '', awardBranding, title = 'Loco Power Ranking', vmRoleId }) {
 const adminTitle = `👑 ${title} · Admin`;
 const rankingTitle = `👑 ${title}`;
 const componentId = (id) => componentPrefix + id;
@@ -40,7 +40,8 @@ let weeklyRunning = false;
 let scheduleRunning = false;
 
 function isAdmin(interaction) {
-  return interaction.user.id === OWNER_USER_ID
+  return (vmRoleId && interaction.channelId === CHANNELS.admin && (interaction.member?.roles?.cache?.has(vmRoleId) || interaction.member?.roles?.includes?.(vmRoleId)))
+    || interaction.user.id === OWNER_USER_ID
     || (clubName === 'Locolinho' && interaction.channelId === CHANNELS.admin && interaction.user.id === '1509591285567328336')
     || interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild);
 }
@@ -1061,6 +1062,13 @@ module.exports = function installPowerRankingHook() {
   Client.prototype.__locoPowerRankingHookInstalled = true;
   squad.install();
   locolinho.install();
+  const config = require('./devils-club').config();
+  if (config) createRanking({
+    channels: { admin: config.channels.adminRanking, ranking: config.channels.ranking, playerOfWeek: config.channels.award },
+    roleId: config.roleId, vmRoleId: config.vmRoleId, store: squadStore.devils,
+    clubName: config.name, componentPrefix: 'devils:', title: 'Loco Devils XI Power Ranking',
+    awardBranding: { title: 'Devil der Woche', clubName: config.name, roleId: config.roleId, textOnly: true },
+  }).install();
 };
 
 module.exports._test = squad.test;

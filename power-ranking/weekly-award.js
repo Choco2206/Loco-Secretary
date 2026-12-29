@@ -191,6 +191,18 @@ function awardTextPayload(ranking, key, branding = SQUAD_AWARD) {
 }
 
 async function publishAward({ target, guild, botId, key, archive, savePublication, render = renderAward, branding = SQUAD_AWARD }) {
+  if (branding.textOnly) {
+    if (archive.publicationStatus !== 'pending') return;
+    if (!archive.ranking?.length) { savePublication({ publicationStatus: 'empty' }); return; }
+    const recent = await target.messages.fetch({ limit: 100 });
+    const marker = awardMarker(key, branding);
+    const existing = [...recent.values()].find(m => m.author?.id === botId && m.content?.includes(marker));
+    const payload = awardTextPayload(archive.ranking, key, branding);
+    payload.content = `${marker}\n\n${payload.content}`;
+    const message = existing || await target.send(payload);
+    savePublication({ publicationStatus: 'posted', messageId: message.id, textMessageId: message.id, textVersion: TEXT_VERSION });
+    return;
+  }
   if (archive.publicationStatus === 'posted' && archive.textVersion !== TEXT_VERSION && archive.textMessageId) {
     const message = await target.messages.fetch(archive.textMessageId).catch((error) => {
       if (error.code === 10008) return null;

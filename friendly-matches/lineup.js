@@ -5,6 +5,8 @@ const CLUB_CHANNELS = {
   '18360': ['1544644644179152956', '1544644649354797087'],
   '492736': ['1570488584996135084', '1570825876088684606'],
 };
+const devilsConfig = require('../devils-club').config();
+if (devilsConfig?.clubId) CLUB_CHANNELS[devilsConfig.clubId] = [devilsConfig.channels.lineup];
 const GROUPS = { TW: 'goalkeeper', LIV: 'defender', ZIV: 'defender', RIV: 'defender', LZDM: 'midfielder', RZDM: 'midfielder', ZOM: 'midfielder', LM: 'midfielder', RM: 'midfielder', LZM: 'midfielder', RZM: 'midfielder', ZM: 'midfielder', ZDM: 'midfielder', LV: 'defender', RV: 'defender', IV: 'defender', ST: 'forward', LF: 'forward', RF: 'forward', LS: 'forward', RS: 'forward' };
 function positionLabel(player) { return player.lineupPosition || POSITIONS[player.position] || '?'; }
 function parseSnapshot(message) {
@@ -140,7 +142,7 @@ function createLineupResolver(client, loadLinks, { clubId = '18360', fetchImage 
   const channels = CLUB_CHANNELS[String(clubId)] || [];
   loadLinks ||= () => {
     const stores = require('../power-ranking/store');
-    return (String(clubId) === '492736' ? stores.locolinho : stores).load().links;
+    return (String(clubId) === devilsConfig?.clubId ? stores.devils : String(clubId) === '492736' ? stores.locolinho : stores).load().links;
   };
   let cache = []; let at = 0; let cachedEvening = null;
   const images = new Map();

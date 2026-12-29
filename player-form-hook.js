@@ -22,6 +22,11 @@ module.exports = function installPlayerFormHook() {
           rankingChannel: '1570488814567428106',
         })],
       ]);
+      const config = require('./devils-club').config();
+      if (config?.clubId) clubServices.set(config.name, createService(client, {
+        ...createStore('playerFormDevils.json'), ranking: require('./power-ranking/store').devils.load,
+        clubId: config.clubId, channelId: config.channels.form, roleId: config.roleId, rankingChannel: config.channels.ranking,
+      }));
       services.set(client, clubServices);
       for (const [clubName, service] of clubServices) {
         const tick = () => service.tick().catch(error => console.error(`[player-form] ${clubName}:`, error.message));
