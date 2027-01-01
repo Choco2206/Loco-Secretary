@@ -11,7 +11,12 @@ function save(data) { fs.mkdirSync(path.dirname(FILE), { recursive: true }); fs.
 function config() {
   const data = load();
   if (!data?.completedAt) return null;
-  return { ...data, name, roleId: ROLE, vmRoleId: VM, clubName: name,
+  // The original setup linked the former Devils XI TC club. Keep its Discord
+  // channels, but use the verified Loco Devils XI club for match statistics.
+  const club = String(data.clubId) === '21821'
+    ? { clubId: '3012401', eaName: name }
+    : {};
+  return { ...data, ...club, name, roleId: ROLE, vmRoleId: VM, clubName: name,
     channelId: data.channels.stats, firstWeek: '2026-12-28' };
 }
 function styled(text) {
